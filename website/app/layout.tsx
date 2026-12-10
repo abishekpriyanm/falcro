@@ -4,10 +4,11 @@ import { Toaster } from "sonner";
 import SmoothScroll from "@/components/smooth-scroll";
 import "./globals.css";
 
-// Manrope for headings (calm and wide, light at display sizes) and Geist for text (crisp at small sizes).
-// Both are variable fonts kept in the repo, so they load with no call to Google at build or dev time. SIL OFL 1.1.
-const display = localFont({ src: "./fonts/manrope.woff2", variable: "--nf-display", weight: "200 800", display: "swap" });
-const text = localFont({ src: "./fonts/geist.woff2", variable: "--nf-text", weight: "100 900", display: "swap" });
+// Plus Jakarta Sans for headings (bold, geometric), Inter for text, JetBrains Mono for small labels.
+// All three are variable fonts kept in the repo (from Fontsource, latin), so nothing is fetched from Google. SIL OFL 1.1.
+const display = localFont({ src: "./fonts/plus-jakarta-sans.woff2", variable: "--nf-display", weight: "200 800", display: "swap" });
+const text = localFont({ src: "./fonts/inter.woff2", variable: "--nf-text", weight: "100 900", display: "swap" });
+const mono = localFont({ src: "./fonts/jetbrains-mono.woff2", variable: "--nf-mono", weight: "100 800", display: "swap" });
 
 const title = "Falcro Groups: websites, apps and AI for businesses in Chennai";
 const description =
@@ -31,12 +32,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f7f5f0",
+  themeColor: "#f7f1e6",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${text.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${display.variable} ${text.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         {/* The intro plays once per tab: later loads get the short version. */}
         <script

@@ -6,16 +6,17 @@ import {
   ArrowRight,
   ArrowUpRight,
   ChevronDown,
-  Globe,
-  MapPin,
+  AppWindow,
+  MapPinned,
   Menu,
-  Palette,
-  Smartphone,
+  Phone,
   Sparkles,
+  SwatchBook,
+  TabletSmartphone,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { nav, services } from "@/lib/content";
+import { company, nav, services } from "@/lib/content";
 import { cn } from "@/lib/utils";
 import { scrollToId } from "@/lib/scroll";
 import { Button } from "./ui/button";
@@ -24,20 +25,23 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTri
 export const OPEN_SERVICE_EVENT = "falcro:open-service";
 
 const serviceIcons: Record<string, LucideIcon> = {
-  websites: Globe,
-  apps: Smartphone,
-  design: Palette,
+  websites: AppWindow,
+  apps: TabletSmartphone,
+  design: SwatchBook,
   ai: Sparkles,
-  seo: MapPin,
+  seo: MapPinned,
 };
 
 const PANEL_EASE = [0.25, 1, 0.5, 1] as const;
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <a href="#top" className={cn("flex items-center gap-2.5 py-1.5 font-display text-[1.15rem] tracking-[-0.01em] text-ink", className)}>
-      <img src="/falcro-mark.png" alt="" width={37} height={32} className="h-8 w-auto" aria-hidden="true" />
-      Falcro Groups
+    <a href="#top" aria-label="Falcro Groups, home" className={cn("flex items-center gap-2.5 py-1.5", className)}>
+      <img src="/falcro-mark.png" alt="" width={44} height={38} className="h-[38px] w-auto" aria-hidden="true" />
+      <span aria-hidden="true" className="grid leading-none">
+        <span className="font-display text-[1.32rem] font-normal tracking-[0.06em] text-ink">FALCRO</span>
+        <span className="mt-[3px] pl-[0.2em] font-display text-[0.6rem] font-medium tracking-[0.42em] text-champagne-ink">GROUPS</span>
+      </span>
     </a>
   );
 }
@@ -269,7 +273,7 @@ export default function Nav() {
                                 <div className="grid grid-cols-12 gap-3">
                                   <ul className="col-span-8 grid grid-cols-2 content-start gap-x-2">
                                     {services.map((s, index) => {
-                                      const Icon = serviceIcons[s.id] ?? Globe;
+                                      const Icon = serviceIcons[s.id] ?? AppWindow;
                                       return (
                                         <li
                                           key={s.id}
@@ -368,8 +372,17 @@ export default function Nav() {
           </nav>
 
           <div className="hidden items-center gap-2.5 md:flex">
+            <Button asChild variant="secondary" size="sm" className="hidden h-11 px-5 lg:inline-flex">
+              <a href={`tel:${company.phone.replace(/\s+/g, "")}`}>
+                <Phone className="size-4" strokeWidth={1.75} aria-hidden />
+                Call us
+              </a>
+            </Button>
             <Button asChild size="sm" className="h-11 px-5">
-              <a href="#quote">Get a free quote</a>
+              <a href="#quote">
+                Get a free quote
+                <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
+              </a>
             </Button>
           </div>
 
@@ -382,7 +395,7 @@ export default function Nav() {
             <SheetContent>
               <div className="flex h-[72px] items-center justify-between px-5">
                 <SheetTitle asChild>
-                  <span className="flex items-center gap-2.5 font-display text-[1.15rem] text-ink">
+                  <span className="flex items-center gap-2.5 font-display text-[1.15rem] font-semibold text-ink">
                     <img src="/falcro-mark.png" alt="" width={37} height={32} className="h-8 w-auto" aria-hidden="true" />
                     Falcro Groups
                   </span>
@@ -425,6 +438,12 @@ export default function Nav() {
                   ))}
                 </ul>
                 <div className="mt-auto grid gap-3 pt-10">
+                  <Button asChild variant="secondary" size="lg" className="w-full">
+                    <a href={`tel:${company.phone.replace(/\s+/g, "")}`}>
+                      <Phone className="size-4" strokeWidth={1.75} aria-hidden />
+                      Call {company.phone}
+                    </a>
+                  </Button>
                   <Button asChild size="lg" className="w-full">
                     <a href="#quote" onClick={(e) => go(e, "quote")}>
                       Get a free quote

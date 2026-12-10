@@ -26,8 +26,8 @@ export const company = {
 
 export const nav = [
   { label: "Services", href: "#services" },
-  { label: "How we work", href: "#process" },
-  { label: "Why us", href: "#why" },
+  { label: "How We Work", href: "#process" },
+  { label: "Why Falcro Groups", href: "#why" },
 ];
 
 export type Service = {
@@ -37,7 +37,13 @@ export type Service = {
   points: string[];
   goodFor: string;
   quoteLabel: string;
+  // the service's chapter in the page's story: where it helps along a customer's path to a business
+  story: { stage: string; title: string; body: string; goodFor: string };
 };
+
+// The page tells the story in this order: a customer finds the business, trusts it, gets in touch, orders, and the
+// owner runs it. Each service sits at the step where it helps.
+export const storyOrder = ["seo", "design", "websites", "apps", "ai"];
 
 export const services: Service[] = [
   {
@@ -51,6 +57,7 @@ export const services: Service[] = [
     ],
     goodFor: "Shops, startups and companies that need a new or better website.",
     quoteLabel: "Request a website quote",
+    story: { stage: "Win the enquiry", title: "They open the website. One tap to call, message or order.", body: "This is the moment a visit becomes an enquiry, or the customer leaves. Your website makes the next step one tap away.", goodFor: "Shops, startups and companies that need a new or better website." },
   },
   {
     id: "apps",
@@ -64,6 +71,7 @@ export const services: Service[] = [
     ],
     goodFor: "Founders with an app idea, growing businesses and companies with several departments.",
     quoteLabel: "Request an app quote",
+    story: { stage: "Run the business", title: "Orders come in. Stock, bills and staff stay in one place.", body: "As orders grow, notebooks and phone calls stop keeping up. Your customers get an app to order, and you get one system for everything behind the counter.", goodFor: "Founders with an app idea, growing businesses and companies with several departments." },
   },
   {
     id: "design",
@@ -76,6 +84,7 @@ export const services: Service[] = [
     ],
     goodFor: "New businesses, product launches, festival offers and events.",
     quoteLabel: "Request a design quote",
+    story: { stage: "Look trusted", title: "They see the name, the board, the post. It feels like a place to trust.", body: "People decide in seconds whether a business looks reliable. When everything they see shares one look, that decision is easy.", goodFor: "New businesses, product launches, festival offers and events." },
   },
   {
     id: "ai",
@@ -88,6 +97,7 @@ export const services: Service[] = [
     ],
     goodFor: "Busy teams that answer the same questions or handle the same paperwork every day.",
     quoteLabel: "Request an AI quote",
+    story: { stage: "Hand off the repeat work", title: "The same questions answered day and night. The typing done for you.", body: "Customers message at all hours and the paperwork never stops. AI takes the work that repeats, so you and your staff spend the day on customers.", goodFor: "Busy teams that answer the same questions or handle the same paperwork every day." },
   },
   {
     id: "seo",
@@ -101,23 +111,27 @@ export const services: Service[] = [
     ],
     goodFor: "Local businesses, and any business whose website gets few visitors.",
     quoteLabel: "Request an SEO quote",
+    story: { stage: "Get found", title: "A customer searches “cake shop near me”. You are the shop they find.", body: "Most customers start on their phone and choose from the first names they see. That list is where your business needs to be.", goodFor: "Local businesses, and any business whose website gets few visitors." },
   },
 ];
 
 export const steps = [
-  { name: "Discuss", body: "You tell us what you need, who it is for and what success looks like." },
-  { name: "Plan", body: "We agree the scope, features, timeline and cost in writing before work begins." },
-  { name: "Design", body: "You see the look and layout before we build it." },
-  { name: "Build", body: "We develop in stages and show you progress along the way." },
-  { name: "Test and launch", body: "We check everything, fix issues and take it live." },
-  { name: "Support", body: "We stay available after launch for help and updates." },
+  { name: "Discuss", short: "Tell us your needs and success goals", body: "You tell us what you need, who it is for and what success looks like." },
+  { name: "Plan", short: "Agreed scope, cost and timeline", body: "We agree the scope, features, timeline and cost in writing before work begins." },
+  { name: "Design", short: "See the layout before we build", body: "You see the look and layout before we build it." },
+  { name: "Build", short: "Developed in stages, with demos", body: "We develop in stages and show you progress along the way." },
+  { name: "Test & Launch", short: "Checked, fixed and live", body: "We check everything, fix issues and take it live." },
+  { name: "Support", short: "Help and updates after launch", body: "We stay available after launch for help and updates." },
 ];
 
 // Projects are left off the site until the team says which ones to show.
 
 export const reasons = [
-  { title: "End-to-end delivery", body: "Design, development, AI and search handled together, with one point of contact from first call to launch." },
-  { title: "A clear plan first", body: "Scope, features, timeline and cost agreed in writing before any work begins." },
-  { title: "Built for your business", body: "Tailored to the way you work, instead of forcing you into a generic tool." },
-  { title: "A registered Chennai business", body: "Falcro Groups is a registered MSME (Udyam UDYAM-TN-24-0204175). Call us directly on +91 85310 58742." },
+  { title: "End-to-end delivery", body: "Design, build, AI and search, one point of contact" },
+  { title: "A clear plan first", body: "Scope, cost and timeline agreed in writing" },
+  { title: "Built for your business", body: "Tailored tools, not generic templates" },
+  { title: "Fast & knowledgeable", body: "Falcon speed, crow insight" },
 ];
+
+// the facts strip under the hero: checkable, no counts
+export const facts = ["Registered MSME (Udyam)", "Founded 2026 in Chennai", "Fast (Falcon) & Knowledgeable (Crow)", "Support after launch"];
