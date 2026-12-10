@@ -1,0 +1,116 @@
+@import "tailwindcss";
+@source "../app";
+@source "../components";
+@source "../lib";
+
+/*
+  Falcro theme: Navy & Champagne (docs/ui-plan.md), 60 · 30 · 10.
+  60% pearl ground, 25% navy text, 10% champagne for actions only, 5% slate for quiet lines.
+  Champagne is never small text on pearl: use champagne-ink for that.
+*/
+@theme {
+  --color-bg: #f7f5f0; /* pearl ground */
+  --color-surface: #efebe3; /* cards, alternate bands */
+  --color-raised: #fbfaf7; /* inputs, the quote panel */
+  --color-ink: #0e1a2b; /* deep navy: all text */
+  --color-ink-soft: #3a4658; /* body copy on pearl, 9.6:1 */
+  --color-slate: #5b6b82; /* secondary text, 5.2:1 on pearl */
+  --color-line: #ddd6c9; /* hairlines */
+  --color-line-strong: #c9c0af;
+  --color-champagne: #b8955e; /* buttons, ring, key marks */
+  --color-champagne-hover: #c6a36c;
+  --color-champagne-ink: #7c5e2c; /* champagne as text or small marks: 5.4:1 on pearl, 4.9:1 on surface */
+  --color-champagne-wash: #f1e8d9; /* tint behind a selected step */
+  --color-danger: #a8442f; /* form errors, 5.6:1 on raised */
+
+  --font-display: var(--nf-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--nf-text), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-card: 14px;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+
+  --shadow-soft: 0 1px 2px rgb(14 26 43 / 0.04), 0 8px 24px -12px rgb(14 26 43 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(14 26 43 / 0.04), 0 18px 40px -18px rgb(14 26 43 / 0.22);
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    scroll-padding-top: 88px;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.6;
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    text-wrap: balance;
+    letter-spacing: -0.025em;
+  }
+  p { text-wrap: pretty; }
+
+  ::selection { background: #e7d8bd; color: var(--color-ink); }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; border-radius: 6px; }
+  a { text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
+  input, textarea, select, button { font: inherit; color: inherit; }
+  input, textarea { caret-color: var(--color-champagne-ink); }
+  ::placeholder { color: var(--color-slate); opacity: 1; }
+
+  /* scrollbar from the palette */
+  html { scrollbar-color: #cfc6b5 transparent; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #cfc6b5; border-radius: 10px; border: 2px solid var(--color-bg); }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  .tabular { font-variant-numeric: tabular-nums; }
+}
+
+/* Lenis */
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* keyframes for the shadcn pieces and the hero */
+@keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes fade-out { from { opacity: 1 } to { opacity: 0 } }
+@keyframes sheet-in { from { transform: translateY(-16px) } to { transform: none } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98) } to { opacity: 1; transform: none } }
+@keyframes accordion-down { from { height: 0 } to { height: var(--radix-accordion-content-height) } }
+@keyframes accordion-up { from { height: var(--radix-accordion-content-height) } to { height: 0 } }
+
+/* hero headline: each word arrives from a soft blur, once. Plain CSS, so the words are in the HTML and
+   show even if scripts never load; the reduced-motion rule above skips it. */
+@keyframes word-in {
+  from { opacity: 0; filter: blur(10px); transform: translateY(0.18em); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+/* The ring draws first (components/mobius.tsx, from 150ms); the words follow it in. */
+.blur-word { display: inline-block; animation: word-in 760ms var(--ease-out-expo) both; animation-delay: calc(420ms + var(--i) * 60ms); }
+/* Later page views in the same tab skip the wait: the intro has been seen. */
+.intro-seen .blur-word { animation-delay: calc(60ms + var(--i) * 35ms); }
+.intro-seen .rise-in { animation-delay: calc(var(--d, 400ms) * 0.4); }
+.rise-in { animation: word-in 700ms var(--ease-out-expo) both; animation-delay: var(--d, 400ms); }
+
+/* Border Beam: a 1px champagne arc travels the border once per hover */
+@property --beam-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.border-beam {
+  padding: 1px;
+  background: conic-gradient(from var(--beam-angle), transparent 0deg, transparent 280deg, rgb(184 149 94 / 0.9) 330deg, transparent 360deg) border-box;
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.group:hover .border-beam, .group:focus-within .border-beam { animation: beam-run 1.6s var(--ease-out-quart) 1 both; }
+@keyframes beam-run { from { --beam-angle: 0deg; } to { --beam-angle: 360deg; } }

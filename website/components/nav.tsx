@@ -1,0 +1,441 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChevronDown,
+  Globe,
+  MapPin,
+  Menu,
+  Palette,
+  Smartphone,
+  Sparkles,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { nav, services } from "@/lib/content";
+import { cn } from "@/lib/utils";
+import { scrollToId } from "@/lib/scroll";
+import { Button } from "./ui/button";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "./ui/sheet";
+
+export const OPEN_SERVICE_EVENT = "falcro:open-service";
+
+const serviceIcons: Record<string, LucideIcon> = {
+  websites: Globe,
+  apps: Smartphone,
+  design: Palette,
+  ai: Sparkles,
+  seo: MapPin,
+};
+
+const PANEL_EASE = [0.25, 1, 0.5, 1] as const;
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <a href="#top" className={cn("flex items-center gap-2.5 py-1.5 font-display text-[1.15rem] tracking-[-0.01em] text-ink", className)}>
+      <img src="/falcro-mark.png" alt="" width={37} height={32} className="h-8 w-auto" aria-hidden="true" />
+      Falcro Groups
+    </a>
+  );
+}
+
+export default function Nav() {
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+
+  const reduce = useReducedMotion();
+  const panelId = useId();
+  const servicesItemRef = useRef<HTMLLIElement>(null);
+  const servicesBtnRef = useRef<HTMLButtonElement>(null);
+  const firstLinkRef = useRef<HTMLAnchorElement>(null);
+  const focusFirstOnOpenRef = useRef(false);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearTimers = useCallback(() => {
+    if (openTimerRef.current) {
+      clearTimeout(openTimerRef.current);
+      openTimerRef.current = null;
+    }
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const closeImmediate = useCallback(() => {
+    clearTimers();
+    focusFirstOnOpenRef.current = false;
+    setPanelOpen(false);
+  }, [clearTimers]);
+
+  const scheduleOpen = useCallback(
+    (e: React.PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      clearTimers();
+      if (!panelOpen) {
+        openTimerRef.current = setTimeout(() => {
+          setPanelOpen(true);
+        }, 120);
+      }
+    },
+    [clearTimers, panelOpen],
+  );
+
+  const scheduleClose = useCallback(
+    (e: React.PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      clearTimers();
+      closeTimerRef.current = setTimeout(() => {
+        setPanelOpen(false);
+      }, 180);
+    },
+    [clearTimers],
+  );
+
+  // Phone menu links: close the sheet, then scroll once its scroll lock has lifted.
+  const go = (e: React.MouseEvent, target: string, service?: string) => {
+    e.preventDefault();
+    setMenuOpen(false);
+    setTimeout(() => {
+      if (service) window.dispatchEvent(new CustomEvent(OPEN_SERVICE_EVENT, { detail: service }));
+      else scrollToId(target);
+    }, 220);
+  };
+
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 12);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+
+  useEffect(() => clearTimers, [clearTimers]);
+
+  useEffect(() => {
+    if (panelOpen && focusFirstOnOpenRef.current) {
+      focusFirstOnOpenRef.current = false;
+      firstLinkRef.current?.focus();
+    }
+  }, [panelOpen]);
+
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeImmediate();
+        servicesBtnRef.current?.focus();
+      }
+    };
+    const onResize = () => {
+      if (!window.matchMedia("(min-width: 768px)").matches) {
+        closeImmediate();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [panelOpen, closeImmediate]);
+
+  const lastRowStart = services.length - (services.length % 2 === 0 ? 2 : 1);
+
+  return (
+    <>
+      <AnimatePresence>
+        {panelOpen && (
+          <motion.div
+            aria-hidden="true"
+            onClick={closeImmediate}
+            initial={{ opacity: 0 }}
+            animate={{
+              opacity: 1,
+              transition: reduce ? { duration: 0.01 } : { duration: 0.22, ease: PANEL_EASE },
+            }}
+            exit={{
+              opacity: 0,
+              transition: reduce ? { duration: 0.01 } : { duration: 0.14, ease: PANEL_EASE },
+            }}
+            className="fixed inset-0 top-[72px] z-30 hidden bg-ink/[0.04] md:block"
+          />
+        )}
+      </AnimatePresence>
+
+      <header
+        className={cn(
+          "sticky top-0 z-40 transition-[background-color,box-shadow] duration-500 ease-out-quart",
+          scrolled || panelOpen ? "bg-bg shadow-[0_1px_0_var(--color-line)]" : "bg-bg/0",
+        )}
+      >
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-4 focus:z-50 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-bg"
+        >
+          Skip to content
+        </a>
+        <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between gap-6 px-5 sm:px-8">
+          <Logo />
+
+          <nav aria-label="Main" className="hidden md:block" onMouseLeave={() => setHovered(null)}>
+            <ul className="flex items-center gap-1">
+              {nav.map((n) => {
+                if (n.href === "#services") {
+                  return (
+                    <li
+                      key={n.href}
+                      ref={servicesItemRef}
+                      onPointerEnter={scheduleOpen}
+                      onPointerLeave={scheduleClose}
+                      onBlur={(e) => {
+                        if (panelOpen && !e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                          closeImmediate();
+                        }
+                      }}
+                    >
+                      <button
+                        ref={servicesBtnRef}
+                        type="button"
+                        aria-expanded={panelOpen}
+                        aria-controls={panelId}
+                        onClick={() => {
+                          clearTimers();
+                          focusFirstOnOpenRef.current = false;
+                          setPanelOpen((v) => !v);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "ArrowDown") {
+                            e.preventDefault();
+                            clearTimers();
+                            if (panelOpen) {
+                              firstLinkRef.current?.focus();
+                            } else {
+                              focusFirstOnOpenRef.current = true;
+                              setPanelOpen(true);
+                            }
+                          }
+                        }}
+                        onMouseEnter={() => setHovered(n.href)}
+                        onFocus={() => setHovered(n.href)}
+                        className={cn(
+                          "relative flex items-center gap-1 px-3.5 py-2 text-[0.94rem] transition-colors duration-200 hover:text-ink",
+                          panelOpen ? "text-ink" : "text-ink-soft",
+                        )}
+                      >
+                        {n.label}
+                        <ChevronDown
+                          className={cn(
+                            "size-3.5 transition-transform duration-200 ease-out-quart",
+                            panelOpen && "rotate-180",
+                          )}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        {hovered === n.href && (
+                          <motion.span
+                            layoutId="nav-underline"
+                            className="absolute inset-x-3.5 bottom-1 h-px bg-champagne"
+                            transition={reduce ? { duration: 0.01 } : { type: "spring", stiffness: 420, damping: 34 }}
+                          />
+                        )}
+                      </button>
+
+                      <AnimatePresence>
+                        {panelOpen && (
+                          <motion.div
+                            id={panelId}
+                            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                            animate={{
+                              opacity: 1,
+                              y: 0,
+                              transition: reduce ? { duration: 0.01 } : { duration: 0.22, ease: PANEL_EASE },
+                            }}
+                            exit={
+                              reduce
+                                ? { opacity: 0, transition: { duration: 0.01 } }
+                                : { opacity: 0, y: -6, transition: { duration: 0.14, ease: PANEL_EASE } }
+                            }
+                            className="absolute inset-x-0 top-[72px] z-50 before:absolute before:inset-x-0 before:-top-5 before:h-5 before:content-['']"
+                          >
+                            <div className="mx-auto max-w-[1240px] px-5 pt-2 sm:px-8">
+                              <div className="rounded-card border border-line bg-raised p-3 shadow-lift">
+                                <div className="grid grid-cols-12 gap-3">
+                                  <ul className="col-span-8 grid grid-cols-2 content-start gap-x-2">
+                                    {services.map((s, index) => {
+                                      const Icon = serviceIcons[s.id] ?? Globe;
+                                      return (
+                                        <li
+                                          key={s.id}
+                                          className={cn(
+                                            "py-0.5",
+                                            index < lastRowStart && "border-b border-line",
+                                          )}
+                                        >
+                                          <a
+                                            ref={index === 0 ? firstLinkRef : undefined}
+                                            href={`#svc-${s.id}`}
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              closeImmediate();
+                                              window.dispatchEvent(new CustomEvent(OPEN_SERVICE_EVENT, { detail: s.id }));
+                                            }}
+                                            className="group/row flex min-h-[64px] items-center gap-3.5 rounded-xl px-3 py-3 transition-colors duration-200 hover:bg-surface"
+                                          >
+                                            <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line-strong bg-bg">
+                                              <Icon className="size-[18px] text-ink" strokeWidth={1.5} aria-hidden="true" />
+                                            </span>
+                                            <span className="min-w-0 flex-1">
+                                              <span className="block text-[0.95rem] font-medium leading-snug text-ink transition-colors duration-200 group-hover/row:text-champagne-ink">
+                                                {s.name}
+                                              </span>
+                                              <span className="mt-0.5 block text-sm leading-snug text-slate">
+                                                {s.headline}
+                                              </span>
+                                            </span>
+                                            <ArrowUpRight
+                                              className="size-3.5 shrink-0 text-champagne-ink opacity-0 transition-[opacity,transform] duration-200 ease-out-quart group-hover/row:translate-x-0.5 group-hover/row:-translate-y-0.5 group-hover/row:opacity-100 group-focus-visible/row:opacity-100"
+                                              strokeWidth={1.75}
+                                              aria-hidden="true"
+                                            />
+                                          </a>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+
+                                  <div className="col-span-4 flex flex-col justify-between rounded-xl bg-surface p-6">
+                                    <div>
+                                      <p className="font-display text-[1.35rem] leading-tight tracking-[-0.02em] text-ink">
+                                        Not sure which you need?
+                                      </p>
+                                      <p className="mt-2.5 text-sm leading-relaxed text-ink-soft">
+                                        Tell us about your business. We reply with a plan, timeline and cost in writing.
+                                      </p>
+                                    </div>
+                                    <div className="mt-6 flex flex-col items-start gap-3">
+                                      <Button asChild size="sm" className="h-11 px-5">
+                                        <a
+                                          href="#quote"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            closeImmediate();
+                                            scrollToId("quote");
+                                          }}
+                                        >
+                                          Get a free quote
+                                        </a>
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </li>
+                  );
+                }
+
+                return (
+                  <li key={n.href}>
+                    <a
+                      href={n.href}
+                      onMouseEnter={() => setHovered(n.href)}
+                      onFocus={() => setHovered(n.href)}
+                      className="relative block px-3.5 py-2 text-[0.94rem] text-ink-soft transition-colors duration-200 hover:text-ink"
+                    >
+                      {n.label}
+                      {hovered === n.href && (
+                        <motion.span
+                          layoutId="nav-underline"
+                          className="absolute inset-x-3.5 bottom-1 h-px bg-champagne"
+                          transition={reduce ? { duration: 0.01 } : { type: "spring", stiffness: 420, damping: 34 }}
+                        />
+                      )}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          <div className="hidden items-center gap-2.5 md:flex">
+            <Button asChild size="sm" className="h-11 px-5">
+              <a href="#quote">Get a free quote</a>
+            </Button>
+          </div>
+
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild>
+              <Button variant="secondary" size="icon" className="md:hidden" aria-label="Open menu">
+                <Menu className="size-[18px]" strokeWidth={1.75} />
+              </Button>
+            </SheetTrigger>
+            <SheetContent>
+              <div className="flex h-[72px] items-center justify-between px-5">
+                <SheetTitle asChild>
+                  <span className="flex items-center gap-2.5 font-display text-[1.15rem] text-ink">
+                    <img src="/falcro-mark.png" alt="" width={37} height={32} className="h-8 w-auto" aria-hidden="true" />
+                    Falcro Groups
+                  </span>
+                </SheetTitle>
+                <SheetClose asChild>
+                  <Button variant="secondary" size="icon" aria-label="Close menu">
+                    <X className="size-[18px]" strokeWidth={1.75} />
+                  </Button>
+                </SheetClose>
+              </div>
+              <SheetDescription className="sr-only">Site sections and contact</SheetDescription>
+              <nav aria-label="Phone menu" className="flex flex-1 flex-col overflow-y-auto px-5 pt-6 pb-8">
+                <ul className="border-t border-line">
+                  {nav.map((n, i) => (
+                    <motion.li
+                      key={n.href}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.06 + i * 0.05, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                      className="border-b border-line"
+                    >
+                      <a
+                        href={n.href}
+                        onClick={(e) => go(e, n.href.slice(1))}
+                        className="flex items-center justify-between py-5 font-display text-[1.75rem] tracking-[-0.02em] text-ink"
+                      >
+                        {n.label}
+                        <ArrowRight className="size-5 text-champagne-ink" strokeWidth={1.5} aria-hidden />
+                      </a>
+                    </motion.li>
+                  ))}
+                </ul>
+                <ul className="mt-6 grid text-[0.95rem] text-ink-soft">
+                  {services.map((s) => (
+                    <li key={s.id}>
+                      <a href={`#svc-${s.id}`} onClick={(e) => go(e, "services", s.id)} className="flex min-h-11 items-center">
+                        {s.name}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto grid gap-3 pt-10">
+                  <Button asChild size="lg" className="w-full">
+                    <a href="#quote" onClick={(e) => go(e, "quote")}>
+                      Get a free quote
+                    </a>
+                  </Button>
+                </div>
+              </nav>
+            </SheetContent>
+          </Sheet>
+        </div>
+      </header>
+    </>
+  );
+}
