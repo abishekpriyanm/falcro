@@ -41,16 +41,15 @@ import {
 import { cn } from "@/lib/utils";
 
 /*
-  Cinema-Grade WebGL2 Studio PBR Anisotropic Brushed-Bronze Mobius Sculpture
+  Cinema-Grade WebGL2 Studio PBR Anisotropic Brushed Copper-Bronze 3-Half-Twist Mobius Sculpture
   (with clean high-segment 2D canvas fallback if WebGL2 is unavailable).
-  - Static parametric grid (360 azimuthal x 52 cross-section = 37,440 smooth triangles)
+  - Static parametric grid (360 azimuthal x 52 cross-section = 37,440 triangles)
     uploaded once to WebGL2 VBO/EBO with DEPTH_TEST, antialias, and DPR <= 2.
-  - Sculpted chamfered watch-bezel cross-section (p = 3.2 superellipse with subtle spine ridge)
-    symmetric under phi -> phi + PI, ensuring 100% continuous outward normals and zero seam.
-  - Per-pixel anisotropic GGX brushed-bronze PBR shader with studio softbox IBL,
-    deep espresso-gunmetal shadows, alternating gold/gunmetal double-edge bevel rims,
-    ACES Filmic tone mapping, sRGB output, atmospheric #f7f1e6 depth blending,
-    scroll-linked sinking, and continuous 4*PI molten-gold edge sheen.
+  - Crisp diamond/chamfered hexagonal cross-section (p = 8.0 superellipse with stepped spine bevel ridge)
+    symmetric under phi -> phi + PI, executing a 3-half-twist (3*PI) single-sided Mobius loop.
+  - Per-pixel faceted anisotropic GGX brushed copper-bronze PBR shader matching falcro-mark.png,
+    warm 360-deg studio dome IBL, ACES Filmic tone mapping, sRGB output, scroll-linked sinking,
+    and continuous 4*PI molten-gold edge filament gliding through all 3 spiral twists.
 */
 
 const U_SEGS = 360;
@@ -170,13 +169,12 @@ vec3 evalCenter(float u) {
 vec2 evalCrossSection(float phi) {
   float c = cos(phi);
   float s = sin(phi);
-  // Sculpted chamfered watch-bezel superellipse (p = 3.2) with smooth central ridge.
-  float p = 3.2;
+  // Crisp diamond/chamfered hexagonal architectural ribbon profile (p = 8.0) with stepped spine bevel ridge.
+  float p = 8.0;
   float denom = pow(pow(abs(c), p) + pow(abs(s), p) + 1e-6, 1.0 / p);
   float xs = c / denom;
   float ys = s / denom;
-  // Subtle two-plane architectural spine facet matching falcro-mark.png (C-infinity smooth)
-  float ridge = 1.08 - 0.14 * sqrt(xs * xs + 0.014);
+  float ridge = 1.18 - 0.34 * abs(xs);
   return vec2(xs, ys * ridge);
 }
 
@@ -187,7 +185,7 @@ vec3 evalSurface(float u, float phi, out vec2 outCS) {
   vec3 radRaw = normalize(vec3(uEllipseRy * cos(u), -uEllipseRx * sin(u), 0.0));
   vec3 rad = normalize(radRaw - tanC * dot(radRaw, tanC));
   vec3 bin = normalize(cross(tanC, rad));
-  float alpha = u * 0.5 + uTwistOffset + uTwistShape * sin(u - uTwistCenter);
+  float alpha = u * 1.5 + uTwistOffset + uTwistShape * sin(u - uTwistCenter);
   vec3 w = rad * cos(alpha) + bin * sin(alpha);
   vec3 n = normalize(cross(tanC, w));
   outCS = evalCrossSection(phi);
@@ -303,31 +301,31 @@ vec3 evalAnisoLight(vec3 N, vec3 V, vec3 T, vec3 B, vec3 L, vec3 radiance, vec3 
   float G = geometrySmith(ndotv, ndotl, (alphaT + alphaB) * 0.5);
   vec3 F = fresnelSchlick(max(dot(H, V), 0.0), F0);
   vec3 spec = (D * G * F) / max(0.001, 4.0 * ndotv * ndotl);
-  // Subtle deep warm bronze diffuse (8% non-metallic scatter prevents dead black pockets)
-  vec3 kD = (vec3(1.0) - F) * 0.09;
+  // Warm copper-bronze diffuse scatter prevents dark black/grey pockets
+  vec3 kD = (vec3(1.0) - F) * 0.14;
   return (kD * F0 / PI + spec) * radiance * ndotl;
 }
 
 vec3 evalStudioEnv(vec3 R) {
-  // Deep espresso-gunmetal studio chamber with strong negative-fill contrast
-  vec3 env = vec3(0.010, 0.008, 0.006);
+  // Bright, warm, 360-degree balanced copper-bronze studio dome (no black/grey negative flags)
+  vec3 lowerWarm = vec3(0.24, 0.105, 0.024);
+  vec3 upperWarm = vec3(0.56, 0.33, 0.115);
+  vec3 env = mix(lowerWarm, upperWarm, R.y * 0.5 + 0.5);
 
-  // Focused upper-left primary softbox strip (avoids flooding the upper hemisphere)
-  float keyBox = smoothstep(0.24, 0.86, R.y) * smoothstep(-0.15, 0.85, -R.x * 0.72 + R.z * 0.35);
-  env += vec3(0.44, 0.29, 0.13) * keyBox;
+  // Broad upper-left primary softbox strip
+  float keyBox = smoothstep(0.08, 0.86, R.y) * smoothstep(-0.35, 0.85, -R.x * 0.72 + R.z * 0.35);
+  env += vec3(0.68, 0.44, 0.16) * keyBox;
 
-  // Tight studio specular strip for crisp metallic sheen
-  float hotStrip = pow(clamp(dot(R, normalize(vec3(-0.58, 0.60, 0.55))), 0.0, 1.0), 18.0);
-  env += vec3(0.95, 0.76, 0.44) * hotStrip;
+  // Tight studio specular catchlight strip (#fae0a6 tint)
+  float hotStrip = pow(clamp(dot(R, normalize(vec3(-0.56, 0.62, 0.55))), 0.0, 1.0), 16.0);
+  env += vec3(1.15, 0.88, 0.48) * hotStrip;
 
-  // Right-hand warm amber-bronze bounce card (sculpts the ~2:55-3:00 Mobius twist)
-  float bounce = pow(clamp(dot(R, normalize(vec3(0.66, -0.14, 0.58))), 0.0, 1.0), 5.0);
-  env += vec3(0.38, 0.22, 0.075) * bounce;
+  // Right-hand & lower warm copper-bronze bounce cards for rich faceted plane contrast
+  float rightBounce = pow(clamp(dot(R, normalize(vec3(0.72, -0.10, 0.58))), 0.0, 1.0), 3.5);
+  env += vec3(0.54, 0.30, 0.095) * rightBounce;
 
-  // Negative-fill dark studio flags create rich espresso-gunmetal shadow bands
-  float negDark = (1.0 - smoothstep(-0.55, 0.05, R.y)) * (1.0 - smoothstep(-0.45, 0.45, R.x));
-  float negTopRight = smoothstep(-0.1, 0.65, R.x) * smoothstep(-0.2, 0.65, R.y);
-  env *= mix(1.0, 0.24, max(negDark, negTopRight * 0.75));
+  float lowerBounce = pow(clamp(dot(R, normalize(vec3(-0.20, -0.82, 0.52))), 0.0, 1.0), 3.0);
+  env += vec3(0.36, 0.18, 0.048) * lowerBounce;
 
   return env;
 }
@@ -346,8 +344,14 @@ void main() {
     tipGlow = exp(-pow((sweepU - vU) / 0.08, 2.0)) * (1.0 - smoothstep(0.85, 0.998, uProgress));
   }
 
-  vec3 N = normalize(vNormW);
-  if (!gl_FrontFacing) N = -N;
+  // Blend 35% smooth normal with 65% sharp geometric facet normal for crisp diagonal architectural planes
+  vec3 Nsmooth = normalize(vNormW);
+  if (!gl_FrontFacing) Nsmooth = -Nsmooth;
+  vec3 flatRaw = cross(dFdx(vPosW), dFdy(vPosW));
+  float flatLen = length(flatRaw);
+  vec3 Nfacet = flatLen > 1e-6 ? flatRaw / flatLen : Nsmooth;
+  if (dot(Nfacet, Nsmooth) < 0.0) Nfacet = -Nfacet;
+  vec3 N = normalize(mix(Nsmooth, Nfacet, 0.65));
 
   vec3 T = normalize(vTanU - N * dot(vTanU, N));
   vec3 B = normalize(cross(N, T));
@@ -361,33 +365,32 @@ void main() {
   float brush = b1 * 0.42 + b2 * 0.30 + b3 * 0.16 + streakBand * 0.28;
 
   // Subtle physical micro-groove normal tilt perpendicular to longitudinal brush direction
-  vec3 Nb = normalize(N + B * (brush * 0.024));
+  vec3 Nb = normalize(N + B * (brush * 0.030));
 
-  // Rich antique bronze-gold core + architectural double-edge bevel rims (bright gold / dark gunmetal swapping across the twist)
-  vec3 bronzeF0 = vec3(0.50, 0.28, 0.085);
-  vec3 espressoBronzeF0 = vec3(0.20, 0.10, 0.032);
-  vec3 goldChamferF0 = vec3(0.78, 0.53, 0.19);
-  vec3 gunmetalF0 = vec3(0.085, 0.085, 0.095);
+  // Exact falcro-mark.png brushed copper-bronze palette (100% warm copper-bronze, zero black/grey mud)
+  vec3 shadowBronzeF0 = vec3(0.11, 0.036, 0.006); // #5c3312
+  vec3 coreBronzeF0   = vec3(0.45, 0.165, 0.034); // #b26d2e
+  vec3 warmGoldF0     = vec3(0.80, 0.43,  0.12);  // #e6ac5f
 
   float s = vX >= 0.0 ? vU : vU + TAU;
   float rimPol = cos((s - uTwistCenter) * 0.5);
   float brightSide = rimPol * 0.5 + 0.5;
-  float bevelBand = smoothstep(0.75, 0.92, abs(vX));
-  float crownShade = smoothstep(0.08, 0.74, abs(vX));
+  float bevelBand = smoothstep(0.74, 0.92, abs(vX));
+  float crownShade = smoothstep(0.04, 0.72, abs(vX));
 
-  vec3 bodyF0 = mix(bronzeF0, espressoBronzeF0, crownShade * 0.42);
-  vec3 bevelF0 = mix(gunmetalF0, goldChamferF0, brightSide);
-  float gunmetalMix = bevelBand * (1.0 - brightSide);
-  vec3 F0 = mix(bodyF0, bevelF0, bevelBand * 0.88) * (1.0 + brush * 0.06);
+  vec3 bodyF0 = mix(coreBronzeF0, mix(coreBronzeF0, shadowBronzeF0, 0.35), crownShade * 0.52);
+  vec3 bevelF0 = mix(coreBronzeF0 * 1.18, warmGoldF0, 0.45 + 0.55 * brightSide);
+  vec3 F0 = mix(bodyF0, bevelF0, bevelBand * 0.86) * (1.0 + brush * 0.09);
 
-  float alphaT = mix(0.095, 0.072, bevelBand * brightSide) + brush * 0.008;
-  float alphaB = mix(0.32, 0.22, bevelBand * brightSide) - brush * 0.018;
+  float alphaT = mix(0.092, 0.068, bevelBand * brightSide) + brush * 0.008;
+  float alphaB = mix(0.30, 0.21, bevelBand * brightSide) - brush * 0.018;
 
-  // Focused studio lighting rig: strong contrast across the 180-degree crossover twist
+  // Balanced warm studio lighting rig for crisp 3-half-twist plane contrast
   vec3 Lo = vec3(0.0);
-  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(-0.62, 0.58, 0.52)), vec3(1.68, 1.28, 0.78), F0, alphaT, alphaB);
-  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(0.74, -0.44, 0.28)), vec3(0.45, 0.26, 0.095), F0, alphaT, alphaB);
-  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(0.64, 0.45, 0.28)), vec3(0.40, 0.32, 0.22), F0, alphaT, alphaB);
+  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(-0.62, 0.58, 0.52)), vec3(1.85, 1.42, 0.86), F0, alphaT, alphaB);
+  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(0.74, -0.44, 0.28)), vec3(0.85, 0.46, 0.16), F0, alphaT, alphaB);
+  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(0.64, 0.45, 0.38)), vec3(0.72, 0.50, 0.24), F0, alphaT, alphaB);
+  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(0.0, -0.65, 0.55)), vec3(0.45, 0.24, 0.08), F0, alphaT, alphaB);
 
   if (uPtrProx > 0.005) {
     Lo += evalAnisoLight(
@@ -403,28 +406,31 @@ void main() {
     );
   }
 
-  // Anisotropic studio reflection IBL + crisp golden Fresnel rim
+  // Anisotropic studio reflection IBL + warm copper-gold Fresnel rim (#fae0a6 catchlight)
   vec3 anisoDir = cross(T, V);
   vec3 anisoNorm = normalize(cross(anisoDir, T));
-  vec3 bentN = normalize(mix(Nb, anisoNorm, 0.36));
+  vec3 bentN = normalize(mix(Nb, anisoNorm, 0.32));
   vec3 R = reflect(-V, bentN);
   float ndotv = max(dot(Nb, V), 0.001);
   vec3 Fenv = fresnelSchlick(ndotv, F0);
-  vec3 envCol = evalStudioEnv(R) * Fenv * 0.94;
+  vec3 envCol = evalStudioEnv(R) * Fenv * 1.10;
 
-  float fresnelRim = pow(1.0 - ndotv, 3.2);
-  vec3 rimTint = mix(vec3(0.32, 0.19, 0.06), vec3(0.95, 0.72, 0.36), smoothstep(-0.2, 0.7, R.y + 0.25));
-  vec3 rimCol = rimTint * fresnelRim * mix(0.36, 0.14, gunmetalMix);
+  float fresnelRim = pow(1.0 - ndotv, 3.0);
+  vec3 rimTint = mix(coreBronzeF0, vec3(0.96, 0.75, 0.39), smoothstep(-0.25, 0.75, R.y + 0.25));
+  vec3 rimCol = rimTint * fresnelRim * 0.32;
 
-  vec3 color = Lo + envCol + rimCol;
+  // Warm burnt-bronze ambient wrap prevents any shadow facet from dropping into grey/black mud
+  vec3 warmFloor = shadowBronzeF0 * 0.85 + F0 * 0.18;
 
-  // Continuous 4*PI molten-gold sheen current gliding seamlessly through the ~2:55-3:00 twist
+  vec3 color = Lo + envCol + rimCol + warmFloor;
+
+  // Continuous 4*PI molten-gold sheen current gliding seamlessly through all 3 spiral twists
   float inlayReveal = smoothstep(0.22, 0.72, uProgress);
   if (inlayReveal > 0.005) {
-    float edgeTrack = exp(-pow((abs(vX) - 0.78) / 0.042, 2.0));
-    float edgeBloom = exp(-pow((abs(vX) - 0.78) / 0.135, 2.0)) * 0.36;
+    float edgeTrack = exp(-pow((abs(vX) - 0.80) / 0.050, 2.0));
+    float edgeBloom = exp(-pow((abs(vX) - 0.80) / 0.145, 2.0)) * 0.42;
     float sideMask = max(edgeTrack, edgeBloom);
-    float faceAura = exp(-pow(abs(vX) / 0.65, 2.0)) * 0.14;
+    float faceAura = exp(-pow(abs(vX) / 0.65, 2.0)) * smoothstep(0.04, 0.28, abs(vX)) * 0.14;
 
     float pulseEnergy = 0.0;
     float dAmb = angDist(s, uAmbientS, FOUR_PI);
@@ -446,10 +452,10 @@ void main() {
       }
     }
 
-    float edgePolWeight = 0.68 + 0.32 * brightSide;
-    float filamentAmt = (sideMask * edgePolWeight * (0.12 + 1.05 * pulseEnergy) + faceAura * pulseEnergy * 0.55) * inlayReveal;
-    vec3 moltenGold = mix(vec3(1.05, 0.72, 0.26), vec3(2.45, 1.98, 1.18), clamp(pulseEnergy, 0.0, 1.0));
-    color += moltenGold * filamentAmt * (0.44 + 0.56 * max(dot(N, V), 0.15));
+    float edgePolWeight = 0.72 + 0.28 * brightSide;
+    float filamentAmt = (sideMask * edgePolWeight * (0.16 + 1.15 * pulseEnergy) + faceAura * pulseEnergy * 0.55) * inlayReveal;
+    vec3 moltenGold = mix(vec3(1.15, 0.76, 0.26), vec3(2.80, 2.25, 1.35), clamp(pulseEnergy, 0.0, 1.0));
+    color += moltenGold * filamentAmt * (0.48 + 0.52 * max(dot(N, V), 0.18));
   }
 
   // Subtle molten-gold forge glow at the leading edge during the intro reveal
@@ -459,10 +465,8 @@ void main() {
   vec3 mapped = acesFilmic(color);
   vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
 
-  // Atmospheric depth mist + subtle horizon mist near the submerged lower 30% + scroll-linked sinking into #f7f1e6
-  float depthMist = (1.0 - smoothstep(-0.85, 0.20, vPosW.z)) * 0.40;
-  float horizonMist = smoothstep(-0.56, -0.98, vPosW.y) * 0.28;
-  float totalMist = clamp(depthMist + horizonMist * (1.0 - depthMist * 0.5) + uScrollSink * 0.55, 0.0, 0.92);
+  // Zero at-rest depth/horizon mist so no part of the arch vanishes; fade into cream only on active scroll
+  float totalMist = clamp(uScrollSink * 0.65, 0.0, 0.92);
   srgb = mix(srgb, uCream, totalMist);
 
   float finalAlpha = alphaEdge * (1.0 - uScrollSink * 0.35);
@@ -733,8 +737,8 @@ export default function HeroRibbon({
 
       const breath = reduce ? 1 : 1 + Math.sin(clock * 0.0011) * 0.014;
       const introUnfold = 0.92 + 0.08 * progress;
-      // Circular Mobius sculpture sized cleanly for the ~70% rising arch above the horizon line
-      const ringScaleFactor = (isMobile ? 0.38 : 0.425) * breath * pScale * introUnfold;
+      // Circular Mobius sculpture sized cleanly so crown clears navbar and lower ~28% submerges below divider
+      const ringScaleFactor = (isMobile ? 0.38 : 0.405) * breath * pScale * introUnfold;
       const ndcScale = ringScaleFactor * 2.0;
 
       const rotX =
@@ -749,7 +753,7 @@ export default function HeroRibbon({
         (reduce ? 0 : Math.sin(clock * 0.00032 + 1.4) * 0.045 + lean.x * 0.045 + scrollSink * 0.16);
       const twistOffset =
         DEFAULT_TWIST_OFFSET +
-        (reduce ? 0 : Math.sin(clock * 0.00045) * 0.12 + scrollSink * 0.14);
+        (reduce ? 0 : Math.sin(clock * 0.00045) * 0.10 + scrollSink * 0.14);
 
       currentView = { rotX, rotY, rotZ, distance: DEFAULT_VIEW.distance };
       currentTwist = twistOffset;
@@ -849,7 +853,7 @@ export default function HeroRibbon({
       canvas.style.transform = parallaxY > 0.05 ? `translate3d(0, ${parallaxY.toFixed(2)}px, 0)` : "";
 
       const breath = reduce ? 1 : 1 + Math.sin(clock * 0.0011) * 0.014;
-      const baseScale = (isMobile ? Math.min(w, h) * 0.38 : Math.min(w, h) * 0.425) * breath;
+      const baseScale = (isMobile ? Math.min(w, h) * 0.38 : Math.min(w, h) * 0.405) * breath;
       const scale = baseScale * pScale * (0.92 + 0.08 * progress);
       const cx = w * 0.5;
       const cy = h * 0.5;
@@ -869,17 +873,9 @@ export default function HeroRibbon({
       };
       const twistOffset =
         DEFAULT_TWIST_OFFSET +
-        (reduce ? 0 : Math.sin(clock * 0.00045) * 0.12 + scrollSink * 0.14);
+        (reduce ? 0 : Math.sin(clock * 0.00045) * 0.10 + scrollSink * 0.14);
 
-      const smoothstep01 = (e0: number, e1: number, x: number) => {
-        const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-        return t * t * (3 - 2 * t);
-      };
-      const mistForPoint = (y: number, z: number) => {
-        const depthMist = (1 - smoothstep01(-0.85, 0.20, z)) * 0.40;
-        const horizonMist = smoothstep01(0.56, 0.98, y) * 0.28;
-        return Math.min(0.92, Math.max(0, depthMist + horizonMist * (1 - depthMist * 0.5) + scrollSink * 0.55));
-      };
+      const mistForPoint = () => Math.min(0.92, Math.max(0, scrollSink * 0.65));
 
       currentView = view;
       currentTwist = twistOffset;
@@ -948,7 +944,7 @@ export default function HeroRibbon({
           const rnShade = rotate(shadeN, view);
           const zMid = (a.z + b.z + c.z + d.z) * 0.25;
           const baseCol = shadeBroadFace(rnShade, rp, halfSign * 0.45, view.distance, ptrLight, ptrPull);
-          const [r, g, bl] = mixRgb(baseCol, CREAM_RGB, mistForPoint(rp[1], zMid));
+          const [r, g, bl] = mixRgb(baseCol, CREAM_RGB, mistForPoint());
           quads.push({
             a,
             b,
@@ -968,7 +964,7 @@ export default function HeroRibbon({
         const rwPos = rotate(avgW, view);
         if (dot(rwPos, toCam) > -0.025) {
           const zMid = (topOut0.z + botOut0.z + botOut1.z + topOut1.z) * 0.25;
-          const [r, g, b] = mixRgb(shadeEdgeWall(rwPos, rp, view.distance), CREAM_RGB, mistForPoint(rp[1], zMid));
+          const [r, g, b] = mixRgb(shadeEdgeWall(rwPos, rp, view.distance), CREAM_RGB, mistForPoint());
           quads.push({
             a: topOut0,
             b: botOut0,
@@ -981,7 +977,7 @@ export default function HeroRibbon({
         const rwNeg: V3 = [-rwPos[0], -rwPos[1], -rwPos[2]];
         if (dot(rwNeg, toCam) > -0.025) {
           const zMid = (botIn0.z + topIn0.z + topIn1.z + botIn1.z) * 0.25;
-          const [r, g, b] = mixRgb(shadeEdgeWall(rwNeg, rp, view.distance), CREAM_RGB, mistForPoint(rp[1], zMid));
+          const [r, g, b] = mixRgb(shadeEdgeWall(rwNeg, rp, view.distance), CREAM_RGB, mistForPoint());
           quads.push({
             a: botIn0,
             b: topIn0,

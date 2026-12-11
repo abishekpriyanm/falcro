@@ -1,8 +1,8 @@
-// Sculptural 3D Mobius circle geometry, shared studio bronze/gunmetal constants,
+// Sculptural 3D Mobius ribbon geometry, shared studio copper-bronze constants,
 // and CPU fallback shading helpers.
 // Parameter u runs [0, 2*PI] along a circular centerline of radius 1 with a subtle Z wave,
-// while the chamfered watch-bezel cross-section executes a 180-degree half-twist
-// (alpha = u * 0.5 + twistOffset + 0.38 * sin(u - twistCenter) + ripple).
+// while the faceted chamfered hexagonal cross-section executes a 3-half-twist (3*PI)
+// Mobius loop (alpha = u * 1.5 + twistOffset + 0.16 * sin(u - twistCenter) + ripple).
 
 export type V3 = [number, number, number];
 export type View = { rotX: number; rotY: number; rotZ?: number; distance: number };
@@ -16,14 +16,14 @@ export const DEFAULT_VIEW: View = { rotX: 0.44, rotY: -0.22, rotZ: 0, distance: 
 // Circular Mobius centerline with subtle Z wave matching falcro-mark.png proportions.
 export const ELLIPSE_RX = 1.0;
 export const ELLIPSE_RY = 1.0;
-// Places the primary 180-degree edge-on crossover twist cleanly in the open visible right-hand arch (~2:55-3:00, u = -0.03*PI) above the horizon line.
+// Places the primary crossover twist modulation cleanly in the open visible arch.
 export const DEFAULT_TWIST_CENTER = -0.03 * Math.PI;
-export const DEFAULT_TWIST_OFFSET = 0.515 * Math.PI;
-export const TWIST_SHAPE_AMP = 0.38;
-export const HALF_WIDTH = 0.15;
-export const HALF_THICKNESS = 0.032;
-export const CROWN_OFFSET = 1.063; // subtle two-plane architectural spine ridge at v = 0
-export const EDGE_THICKNESS = 0.48; // crisp chamfered edge multiplier at v = +/-1
+export const DEFAULT_TWIST_OFFSET = 0.22 * Math.PI;
+export const TWIST_SHAPE_AMP = 0.16;
+export const HALF_WIDTH = 0.165;
+export const HALF_THICKNESS = 0.026;
+export const CROWN_OFFSET = 1.18; // crisp two-plane architectural spine bevel ridge at v = 0
+export const EDGE_THICKNESS = 0.62; // crisp chamfered edge multiplier at v = +/-1
 export const Z_WAVE = 0.11;
 export const FILAMENT_V = 0.8;
 export const ACCENT_COUNT = 5;
@@ -61,19 +61,19 @@ export function centre(u: number): V3 {
   return [ELLIPSE_RX * Math.cos(u), ELLIPSE_RY * Math.sin(u), Z_WAVE * Math.sin(u)];
 }
 
-/** Sculpted chamfered watch-bezel cross-section symmetric under phi -> phi + PI. */
+/** Crisp diamond/chamfered hexagonal ribbon profile symmetric under phi -> phi + PI. */
 export function bezelCrossSection(phi: number): [number, number] {
   const c = Math.cos(phi);
   const s = Math.sin(phi);
-  const p = 3.2;
+  const p = 8.0;
   const denom = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p) + 1e-6, 1 / p);
   const xs = c / denom;
   const ys = s / denom;
-  const ridge = 1.08 - 0.14 * Math.sqrt(xs * xs + 0.014);
+  const ridge = 1.18 - 0.34 * Math.abs(xs);
   return [xs, ys * ridge];
 }
 
-/** Orthonormal Mobius frame at angle u with concentrated 180-degree twist roll around twistCenter. */
+/** Orthonormal Mobius frame at angle u with 3-half-twist (3*PI) architectural ribbon roll. */
 export function frame(
   u: number,
   twistOffset = DEFAULT_TWIST_OFFSET,
@@ -85,7 +85,7 @@ export function frame(
   const radRaw = norm([ELLIPSE_RY * Math.cos(u), ELLIPSE_RX * Math.sin(u), 0]);
   const rad = norm(sub(radRaw, mul(tan, dot(radRaw, tan))));
   const bin = norm(cross(rad, tan));
-  const alpha = u * 0.5 + twistOffset + TWIST_SHAPE_AMP * Math.sin(u - twistCenter) + ripple;
+  const alpha = u * 1.5 + twistOffset + TWIST_SHAPE_AMP * Math.sin(u - twistCenter) + ripple;
   const w = add(mul(rad, Math.cos(alpha)), mul(bin, Math.sin(alpha)));
   const n = norm(cross(w, tan));
   return { u, p, tan, w, n };
@@ -146,21 +146,20 @@ export function shade(n: V3, view: View): number {
   return Math.max(0, dot(rotate(n, view), LIGHT_KEY));
 }
 
-/** Studio brushed bronze-gold palette (#7a4c17 -> #b07a35 -> #d8a75c -> #fff1d0). */
+/** Studio brushed copper-bronze palette matching falcro-mark.png (#5c3312 -> #b26d2e -> #e6ac5f -> #fae0a6). */
 const GOLD_STOPS: [number, number, number, number][] = [
-  [0, 122, 76, 23],
-  [0.34, 176, 122, 53],
-  [0.64, 216, 167, 92],
-  [0.86, 240, 210, 154],
-  [1, 255, 241, 208],
+  [0, 92, 51, 18],
+  [0.36, 178, 109, 46],
+  [0.72, 230, 172, 95],
+  [1, 250, 224, 166],
 ];
 
-/** Deep espresso-gunmetal shadow palette (#1d1916 -> #2a241e -> #382e25 -> #684f34). */
+/** Warm burnt-bronze shadow palette (#5c3312 -> #7a4618 -> #995a22 -> #b26d2e). */
 const GUNMETAL_STOPS: [number, number, number, number][] = [
-  [0, 29, 25, 22],
-  [0.38, 42, 36, 30],
-  [0.72, 56, 46, 37],
-  [1, 104, 79, 52],
+  [0, 92, 51, 18],
+  [0.38, 122, 70, 24],
+  [0.72, 153, 90, 34],
+  [1, 178, 109, 46],
 ];
 
 function sampleStops(stops: [number, number, number, number][], k: number): [number, number, number] {
@@ -255,7 +254,7 @@ export function rimColor(s: number, rn: V3, boost = 0): [number, number, number]
   const pol = rimPolarity(s);
   const lit = Math.max(0, dot(rn, LIGHT_KEY));
   const t = clamp01(0.5 + 0.46 * pol + 0.14 * (lit - 0.35));
-  const darkRim: [number, number, number] = [38, 32, 26];
+  const darkRim: [number, number, number] = [122, 70, 24];
   const brightRim = gold(Math.min(1, 0.78 + 0.2 * lit + boost * 0.15));
   return mixRgb(darkRim, brightRim, t);
 }
