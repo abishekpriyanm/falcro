@@ -99,7 +99,7 @@ html.lenis, html.lenis body { height: auto; }
   from { opacity: 0; filter: blur(10px); transform: translateY(0.18em); }
   to { opacity: 1; filter: blur(0); transform: none; }
 }
-/* The ribbon draws first (components/hero-ribbon.tsx, from 120ms); the words follow it in. */
+/* The Möbius circle draws first (components/hero-ribbon.tsx, from 120ms); the words follow it in. */
 .blur-word { display: inline-block; animation: word-in 760ms var(--ease-out-expo) both; animation-delay: calc(420ms + var(--i) * 60ms); }
 /* Later page views in the same tab skip the wait: the intro has been seen. */
 .intro-seen .blur-word { animation-delay: calc(60ms + var(--i) * 35ms); }
@@ -120,13 +120,11 @@ html.lenis, html.lenis body { height: auto; }
 /* the label face: JetBrains Mono, small caps-style eyebrows */
 .eyebrow { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-champagne-ink); }
 
-/* hero: a soft gold haze behind the ribbon, and a cream pool under the words so they stay readable */
+/* hero: a warm circular champagne aura behind the Möbius circle, and a cream pool under the words so they stay readable */
 .hero-haze {
-  background:
-    radial-gradient(38% 46% at 26% 52%, rgb(230 190 120 / 0.28), transparent 70%),
-    radial-gradient(38% 46% at 74% 48%, rgb(230 190 120 / 0.28), transparent 70%);
+  background: radial-gradient(50% 50% at 50% 62%, rgb(216 167 92 / 0.18), rgb(232 198 138 / 0.08) 46%, transparent 74%);
 }
-.hero-pool { background: radial-gradient(closest-side, rgb(247 241 230 / 0.92), rgb(247 241 230 / 0.7) 55%, transparent); }
+.hero-pool { background: radial-gradient(closest-side, rgb(247 241 230 / 0.90), rgb(247 241 230 / 0.68) 58%, transparent); }
 
 /* the gold words in the headline: solid gold, 3.65:1 at heading size */
 .gold-words { color: var(--color-gold-text); }

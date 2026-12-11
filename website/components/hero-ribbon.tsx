@@ -1,125 +1,1092 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { DEFAULT_VIEW, frame, gold, point, shade, type View } from "@/lib/ribbon";
+import {
+  add,
+  angularDist,
+  CREAM_RGB,
+  CREAM_SRGB,
+  CROWN_OFFSET,
+  DEFAULT_TWIST_CENTER,
+  DEFAULT_TWIST_OFFSET,
+  DEFAULT_VIEW,
+  dot,
+  EDGE_THICKNESS,
+  ELLIPSE_RX,
+  ELLIPSE_RY,
+  facetGeomNormal,
+  facetShadeNormal,
+  FILAMENT_V,
+  FOUR_PI,
+  frame,
+  HALF_THICKNESS,
+  HALF_WIDTH,
+  mixRgb,
+  mul,
+  norm,
+  projectRotated,
+  rimColor,
+  rotate,
+  shadeBroadFace,
+  shadeEdgeWall,
+  surfacePoint,
+  TAU,
+  TWIST_SHAPE_AMP,
+  Z_WAVE,
+  type MobiusFrame,
+  type ProjectedPoint,
+  type V3,
+  type View,
+} from "@/lib/ribbon";
 import { cn } from "@/lib/utils";
 
 /*
-  The hero's gold infinity ribbon, on a 2D canvas (no WebGL).
-  Intro: the band sweeps round the eight while its fine wires fade in (about 1.6s).
-  After that a soft glint travels along the band, the eight sways a little, leans toward the pointer (mouse only)
-  and turns a touch as the page scrolls. It sleeps when off screen or in a background tab.
-  Reduced motion: one still frame, fully drawn.
+  Cinema-Grade WebGL2 Studio PBR Anisotropic Brushed-Bronze Mobius Sculpture
+  (with clean high-segment 2D canvas fallback if WebGL2 is unavailable).
+  - Static parametric grid (360 azimuthal x 52 cross-section = 37,440 smooth triangles)
+    uploaded once to WebGL2 VBO/EBO with DEPTH_TEST, antialias, and DPR <= 2.
+  - Sculpted chamfered watch-bezel cross-section (p = 3.2 superellipse with subtle spine ridge)
+    symmetric under phi -> phi + PI, ensuring 100% continuous outward normals and zero seam.
+  - Per-pixel anisotropic GGX brushed-bronze PBR shader with studio softbox IBL,
+    deep espresso-gunmetal shadows, alternating gold/gunmetal double-edge bevel rims,
+    ACES Filmic tone mapping, sRGB output, atmospheric #f7f1e6 depth blending,
+    scroll-linked sinking, and continuous 4*PI molten-gold edge sheen.
 */
 
-const SEGMENTS = 300;
-const WIRES = [1.7, 2.3, 2.9, 3.5, 4.1, 4.8, 5.6, -1.8, -2.5, -3.3];
+const U_SEGS = 360;
+const PHI_SEGS = 52;
+const FALLBACK_SEGS = 240;
 const INTRO_MS = 1600;
-const TAU = Math.PI * 2;
+
 const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 
-export default function HeroRibbon({ className, delay = 120 }: { className?: string; delay?: number }) {
+type PulseWave = {
+  s0: number;
+  age: number;
+  duration: number;
+};
+
+type RenderQuad = {
+  a: ProjectedPoint;
+  b: ProjectedPoint;
+  c: ProjectedPoint;
+  d: ProjectedPoint;
+  z: number;
+  fill: string;
+};
+
+export type HeroRibbonProps = {
+  className?: string;
+  delay?: number;
+  portalScale?: number;
+  introProgress?: number;
+};
+
+const SHADOW_VERT = `#version 300 es
+precision highp float;
+layout(location = 0) in vec2 aPos;
+out vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}
+`;
+
+const SHADOW_FRAG = `#version 300 es
+precision highp float;
+in vec2 vUv;
+uniform float uNdcScale;
+uniform float uAlpha;
+uniform float uScrollSink;
+uniform float uRotX;
+uniform float uRotY;
+out vec4 fragColor;
+
+void main() {
+  vec2 p = (vUv * 2.0 - 1.0) / max(0.05, uNdcScale);
+  // Soft recessed ambient shadow beneath the circular Mobius sculpture, shifted slightly below-right
+  float rx = max(0.65, cos(uRotY));
+  float ry = max(0.55, cos(uRotX));
+  vec2 sp = vec2((p.x - 0.055) / (rx * 1.04), (p.y + 0.095) / (ry * 0.98));
+  float r = length(sp);
+
+  // Broad, feathered ambient shadow + gentle directional weight toward lower-right foreground
+  float dirBias = 0.72 + 0.28 * smoothstep(-0.85, 0.85, sp.x - sp.y);
+  float ringShadow = exp(-pow((r - 1.02) / 0.36, 2.0)) * dirBias;
+  float recessedDrop = exp(-pow((r - 0.96) / 0.52, 2.0)) * 0.42;
+
+  // Warm champagne light pool inside & around the ring so the bronze sits in the cream page
+  float warmPool = exp(-(r * r) / 1.15);
+
+  vec3 shadowCol = vec3(0.16, 0.105, 0.055);
+  vec3 bloomCol = vec3(0.74, 0.54, 0.26);
+
+  vec2 edgeD = abs(vUv * 2.0 - 1.0);
+  float canvasFade = (1.0 - smoothstep(0.60, 0.95, length(edgeD))) * (1.0 - smoothstep(0.70, 0.97, max(edgeD.x, edgeD.y)));
+  float sinkFade = (1.0 - uScrollSink * 0.78) * canvasFade;
+  float aShadow = (ringShadow * 0.068 + recessedDrop * 0.032) * uAlpha * sinkFade;
+  float aBloom = warmPool * 0.036 * uAlpha * sinkFade;
+  vec3 col = shadowCol * aShadow + bloomCol * aBloom;
+  float totalA = clamp(aShadow + aBloom, 0.0, 1.0);
+  fragColor = vec4(col, totalA);
+}
+`;
+
+const MOBIUS_VERT = `#version 300 es
+precision highp float;
+
+const float PI = 3.14159265358979323846;
+const float TAU = 6.28318530717958647692;
+const float FOUR_PI = 12.56637061435917295385;
+
+layout(location = 0) in vec2 aParam; // (u in [0, TAU], phi in [0, TAU])
+
+uniform float uTwistOffset;
+uniform float uTwistCenter;
+uniform float uTwistShape;
+uniform float uZwave;
+uniform float uEllipseRx;
+uniform float uEllipseRy;
+uniform float uHalfWidth;
+uniform float uHalfThick;
+uniform float uRotX;
+uniform float uRotY;
+uniform float uRotZ;
+uniform float uDistance;
+uniform float uNdcScale;
+
+out vec3 vPosW;
+out vec3 vNormW;
+out vec3 vTanU;
+out float vU;
+out float vPhi;
+out float vX;
+out float vY;
+
+vec3 evalCenter(float u) {
+  return vec3(uEllipseRx * cos(u), -uEllipseRy * sin(u), uZwave * sin(u));
+}
+
+vec2 evalCrossSection(float phi) {
+  float c = cos(phi);
+  float s = sin(phi);
+  // Sculpted chamfered watch-bezel superellipse (p = 3.2) with smooth central ridge.
+  float p = 3.2;
+  float denom = pow(pow(abs(c), p) + pow(abs(s), p) + 1e-6, 1.0 / p);
+  float xs = c / denom;
+  float ys = s / denom;
+  // Subtle two-plane architectural spine facet matching falcro-mark.png (C-infinity smooth)
+  float ridge = 1.08 - 0.14 * sqrt(xs * xs + 0.014);
+  return vec2(xs, ys * ridge);
+}
+
+vec3 evalSurface(float u, float phi, out vec2 outCS) {
+  vec3 C = evalCenter(u);
+  float eps = 0.002;
+  vec3 tanC = normalize(evalCenter(u + eps) - evalCenter(u - eps));
+  vec3 radRaw = normalize(vec3(uEllipseRy * cos(u), -uEllipseRx * sin(u), 0.0));
+  vec3 rad = normalize(radRaw - tanC * dot(radRaw, tanC));
+  vec3 bin = normalize(cross(tanC, rad));
+  float alpha = u * 0.5 + uTwistOffset + uTwistShape * sin(u - uTwistCenter);
+  vec3 w = rad * cos(alpha) + bin * sin(alpha);
+  vec3 n = normalize(cross(tanC, w));
+  outCS = evalCrossSection(phi);
+  return C + w * (outCS.x * uHalfWidth) + n * (outCS.y * uHalfThick);
+}
+
+vec3 rotateView(vec3 p) {
+  float cz = cos(uRotZ), sz = sin(uRotZ);
+  vec3 p0 = vec3(p.x * cz - p.y * sz, p.x * sz + p.y * cz, p.z);
+  float cx = cos(uRotX), sx = sin(uRotX);
+  vec3 p1 = vec3(p0.x, p0.y * cx - p0.z * sx, p0.y * sx + p0.z * cx);
+  float cy = cos(uRotY), sy = sin(uRotY);
+  return vec3(p1.x * cy + p1.z * sy, p1.y, -p1.x * sy + p1.z * cy);
+}
+
+void main() {
+  float u = aParam.x;
+  float phi = aParam.y;
+
+  vec2 cs;
+  vec2 csDummy;
+  vec3 P = evalSurface(u, phi, cs);
+
+  float epsU = 0.0025;
+  float epsP = 0.0025;
+  vec3 pU0 = evalSurface(u - epsU, phi, csDummy);
+  vec3 pU1 = evalSurface(u + epsU, phi, csDummy);
+  vec3 pP0 = evalSurface(u, phi - epsP, csDummy);
+  vec3 pP1 = evalSurface(u, phi + epsP, csDummy);
+
+  vec3 dPdu = (pU1 - pU0) / (2.0 * epsU);
+  vec3 dPdphi = (pP1 - pP0) / (2.0 * epsP);
+  vec3 N = normalize(cross(dPdphi, dPdu));
+  vec3 T = normalize(dPdu);
+
+  vec3 pView = rotateView(P);
+  vPosW = pView;
+  vNormW = normalize(rotateView(N));
+  vTanU = normalize(rotateView(T));
+  vU = u;
+  vPhi = phi;
+  vX = cs.x;
+  vY = cs.y;
+
+  float denom = max(0.35, uDistance - pView.z);
+  float w = denom / uDistance;
+  float zNdc = -pView.z / 2.2;
+  gl_Position = vec4(pView.xy * uNdcScale, zNdc * w, w);
+}
+`;
+
+const MOBIUS_FRAG = `#version 300 es
+precision highp float;
+
+const float PI = 3.14159265358979323846;
+const float TAU = 6.28318530717958647692;
+const float FOUR_PI = 12.56637061435917295385;
+
+in vec3 vPosW;
+in vec3 vNormW;
+in vec3 vTanU;
+in float vU;
+in float vPhi;
+in float vX;
+in float vY;
+
+uniform float uDistance;
+uniform float uTwistCenter;
+uniform float uProgress;
+uniform float uReduceMotion;
+uniform float uAmbientS;
+uniform float uPtrProx;
+uniform float uPtrU;
+uniform vec3 uPtrLight;
+uniform vec4 uPulses[4];
+uniform vec3 uCream;
+uniform float uScrollSink;
+
+out vec4 fragColor;
+
+float angDist(float a, float b, float period) {
+  float d = mod(a - b, period);
+  return min(d, period - d);
+}
+
+vec3 fresnelSchlick(float cosTheta, vec3 F0) {
+  return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+}
+
+// Anisotropic GGX NDF stretched across the cross-section bitangent (B) for circumferential brush lines
+float distributionAnisoGGX(vec3 N, vec3 T, vec3 B, vec3 H, float alphaT, float alphaB) {
+  float ndoth = max(dot(N, H), 0.0);
+  float tdoth = dot(T, H);
+  float bdoth = dot(B, H);
+  float denom = (tdoth * tdoth) / (alphaT * alphaT) + (bdoth * bdoth) / (alphaB * alphaB) + ndoth * ndoth;
+  return 1.0 / max(1e-4, PI * alphaT * alphaB * denom * denom);
+}
+
+float geometrySmith(float ndotv, float ndotl, float roughness) {
+  float r = roughness + 1.0;
+  float k = (r * r) * 0.125;
+  float ggx1 = ndotv / (ndotv * (1.0 - k) + k);
+  float ggx2 = ndotl / (ndotl * (1.0 - k) + k);
+  return ggx1 * ggx2;
+}
+
+vec3 evalAnisoLight(vec3 N, vec3 V, vec3 T, vec3 B, vec3 L, vec3 radiance, vec3 F0, float alphaT, float alphaB) {
+  float ndotl = max(dot(N, L), 0.0);
+  if (ndotl <= 0.0001) return vec3(0.0);
+  float ndotv = max(dot(N, V), 0.001);
+  vec3 H = normalize(V + L);
+  float D = distributionAnisoGGX(N, T, B, H, alphaT, alphaB);
+  float G = geometrySmith(ndotv, ndotl, (alphaT + alphaB) * 0.5);
+  vec3 F = fresnelSchlick(max(dot(H, V), 0.0), F0);
+  vec3 spec = (D * G * F) / max(0.001, 4.0 * ndotv * ndotl);
+  // Subtle deep warm bronze diffuse (8% non-metallic scatter prevents dead black pockets)
+  vec3 kD = (vec3(1.0) - F) * 0.09;
+  return (kD * F0 / PI + spec) * radiance * ndotl;
+}
+
+vec3 evalStudioEnv(vec3 R) {
+  // Deep espresso-gunmetal studio chamber with strong negative-fill contrast
+  vec3 env = vec3(0.010, 0.008, 0.006);
+
+  // Focused upper-left primary softbox strip (avoids flooding the upper hemisphere)
+  float keyBox = smoothstep(0.24, 0.86, R.y) * smoothstep(-0.15, 0.85, -R.x * 0.72 + R.z * 0.35);
+  env += vec3(0.44, 0.29, 0.13) * keyBox;
+
+  // Tight studio specular strip for crisp metallic sheen
+  float hotStrip = pow(clamp(dot(R, normalize(vec3(-0.58, 0.60, 0.55))), 0.0, 1.0), 18.0);
+  env += vec3(0.95, 0.76, 0.44) * hotStrip;
+
+  // Right-hand warm amber-bronze bounce card (sculpts the ~2:55-3:00 Mobius twist)
+  float bounce = pow(clamp(dot(R, normalize(vec3(0.66, -0.14, 0.58))), 0.0, 1.0), 5.0);
+  env += vec3(0.38, 0.22, 0.075) * bounce;
+
+  // Negative-fill dark studio flags create rich espresso-gunmetal shadow bands
+  float negDark = (1.0 - smoothstep(-0.55, 0.05, R.y)) * (1.0 - smoothstep(-0.45, 0.45, R.x));
+  float negTopRight = smoothstep(-0.1, 0.65, R.x) * smoothstep(-0.2, 0.65, R.y);
+  env *= mix(1.0, 0.24, max(negDark, negTopRight * 0.75));
+
+  return env;
+}
+
+vec3 acesFilmic(vec3 x) {
+  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+}
+
+void main() {
+  float alphaEdge = 1.0;
+  float tipGlow = 0.0;
+  if (uProgress < 0.998) {
+    float sweepU = uProgress * TAU;
+    if (vU > sweepU) discard;
+    alphaEdge = 1.0 - smoothstep(sweepU - 0.14, sweepU, vU);
+    tipGlow = exp(-pow((sweepU - vU) / 0.08, 2.0)) * (1.0 - smoothstep(0.85, 0.998, uProgress));
+  }
+
+  vec3 N = normalize(vNormW);
+  if (!gl_FrontFacing) N = -N;
+
+  vec3 T = normalize(vTanU - N * dot(vTanU, N));
+  vec3 B = normalize(cross(N, T));
+  vec3 V = normalize(vec3(0.0, 0.0, uDistance) - vPosW);
+
+  // Silky longitudinal brushed metal streaks along u (strictly even harmonics of vPhi -> zero seam)
+  float streakBand = cos(vPhi * 18.0 + 0.25 * sin(vU)) * 0.55 + cos(vPhi * 34.0 - 0.22 * cos(vU * 2.0)) * 0.45;
+  float b1 = sin(vPhi * 68.0 + 0.32 * sin(vU * 2.0 + cos(vPhi * 2.0)));
+  float b2 = sin(vPhi * 148.0 + 1.10 + 0.20 * cos(vU * 3.0));
+  float b3 = sin(vPhi * 276.0 + 0.65);
+  float brush = b1 * 0.42 + b2 * 0.30 + b3 * 0.16 + streakBand * 0.28;
+
+  // Subtle physical micro-groove normal tilt perpendicular to longitudinal brush direction
+  vec3 Nb = normalize(N + B * (brush * 0.024));
+
+  // Rich antique bronze-gold core + architectural double-edge bevel rims (bright gold / dark gunmetal swapping across the twist)
+  vec3 bronzeF0 = vec3(0.50, 0.28, 0.085);
+  vec3 espressoBronzeF0 = vec3(0.20, 0.10, 0.032);
+  vec3 goldChamferF0 = vec3(0.78, 0.53, 0.19);
+  vec3 gunmetalF0 = vec3(0.085, 0.085, 0.095);
+
+  float s = vX >= 0.0 ? vU : vU + TAU;
+  float rimPol = cos((s - uTwistCenter) * 0.5);
+  float brightSide = rimPol * 0.5 + 0.5;
+  float bevelBand = smoothstep(0.75, 0.92, abs(vX));
+  float crownShade = smoothstep(0.08, 0.74, abs(vX));
+
+  vec3 bodyF0 = mix(bronzeF0, espressoBronzeF0, crownShade * 0.42);
+  vec3 bevelF0 = mix(gunmetalF0, goldChamferF0, brightSide);
+  float gunmetalMix = bevelBand * (1.0 - brightSide);
+  vec3 F0 = mix(bodyF0, bevelF0, bevelBand * 0.88) * (1.0 + brush * 0.06);
+
+  float alphaT = mix(0.095, 0.072, bevelBand * brightSide) + brush * 0.008;
+  float alphaB = mix(0.32, 0.22, bevelBand * brightSide) - brush * 0.018;
+
+  // Focused studio lighting rig: strong contrast across the 180-degree crossover twist
+  vec3 Lo = vec3(0.0);
+  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(-0.62, 0.58, 0.52)), vec3(1.68, 1.28, 0.78), F0, alphaT, alphaB);
+  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(0.74, -0.44, 0.28)), vec3(0.45, 0.26, 0.095), F0, alphaT, alphaB);
+  Lo += evalAnisoLight(Nb, V, T, B, normalize(vec3(0.64, 0.45, 0.28)), vec3(0.40, 0.32, 0.22), F0, alphaT, alphaB);
+
+  if (uPtrProx > 0.005) {
+    Lo += evalAnisoLight(
+      Nb,
+      V,
+      T,
+      B,
+      normalize(uPtrLight),
+      vec3(1.55, 1.24, 0.78) * uPtrProx,
+      F0,
+      alphaT * 0.85,
+      alphaB * 0.85
+    );
+  }
+
+  // Anisotropic studio reflection IBL + crisp golden Fresnel rim
+  vec3 anisoDir = cross(T, V);
+  vec3 anisoNorm = normalize(cross(anisoDir, T));
+  vec3 bentN = normalize(mix(Nb, anisoNorm, 0.36));
+  vec3 R = reflect(-V, bentN);
+  float ndotv = max(dot(Nb, V), 0.001);
+  vec3 Fenv = fresnelSchlick(ndotv, F0);
+  vec3 envCol = evalStudioEnv(R) * Fenv * 0.94;
+
+  float fresnelRim = pow(1.0 - ndotv, 3.2);
+  vec3 rimTint = mix(vec3(0.32, 0.19, 0.06), vec3(0.95, 0.72, 0.36), smoothstep(-0.2, 0.7, R.y + 0.25));
+  vec3 rimCol = rimTint * fresnelRim * mix(0.36, 0.14, gunmetalMix);
+
+  vec3 color = Lo + envCol + rimCol;
+
+  // Continuous 4*PI molten-gold sheen current gliding seamlessly through the ~2:55-3:00 twist
+  float inlayReveal = smoothstep(0.22, 0.72, uProgress);
+  if (inlayReveal > 0.005) {
+    float edgeTrack = exp(-pow((abs(vX) - 0.78) / 0.042, 2.0));
+    float edgeBloom = exp(-pow((abs(vX) - 0.78) / 0.135, 2.0)) * 0.36;
+    float sideMask = max(edgeTrack, edgeBloom);
+    float faceAura = exp(-pow(abs(vX) / 0.65, 2.0)) * 0.14;
+
+    float pulseEnergy = 0.0;
+    float dAmb = angDist(s, uAmbientS, FOUR_PI);
+    pulseEnergy = max(pulseEnergy, exp(-(dAmb * dAmb) / 0.48) * (uReduceMotion > 0.5 ? 0.72 : 1.15));
+
+    if (uReduceMotion < 0.5) {
+      for (int i = 0; i < 4; i++) {
+        if (uPulses[i].w > 0.5) {
+          float prog = clamp(uPulses[i].y / uPulses[i].z, 0.0, 1.0);
+          float headS = mod(uPulses[i].x + prog * FOUR_PI, FOUR_PI);
+          float dClick = angDist(s, headS, FOUR_PI);
+          float env = smoothstep(0.0, 0.08, prog) * (1.0 - smoothstep(0.45, 1.0, prog));
+          pulseEnergy = max(pulseEnergy, env * 1.45 * exp(-(dClick * dClick) / 0.24));
+        }
+      }
+      if (uPtrProx > 0.005) {
+        float dPtr = angDist(vU, uPtrU, TAU);
+        pulseEnergy = max(pulseEnergy, uPtrProx * 0.64 * exp(-(dPtr * dPtr) / 0.28));
+      }
+    }
+
+    float edgePolWeight = 0.68 + 0.32 * brightSide;
+    float filamentAmt = (sideMask * edgePolWeight * (0.12 + 1.05 * pulseEnergy) + faceAura * pulseEnergy * 0.55) * inlayReveal;
+    vec3 moltenGold = mix(vec3(1.05, 0.72, 0.26), vec3(2.45, 1.98, 1.18), clamp(pulseEnergy, 0.0, 1.0));
+    color += moltenGold * filamentAmt * (0.44 + 0.56 * max(dot(N, V), 0.15));
+  }
+
+  // Subtle molten-gold forge glow at the leading edge during the intro reveal
+  color += vec3(1.85, 1.35, 0.65) * tipGlow * 0.78;
+
+  // ACES Filmic tone map + sRGB conversion
+  vec3 mapped = acesFilmic(color);
+  vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
+
+  // Atmospheric depth mist + subtle horizon mist near the submerged lower 30% + scroll-linked sinking into #f7f1e6
+  float depthMist = (1.0 - smoothstep(-0.85, 0.20, vPosW.z)) * 0.40;
+  float horizonMist = smoothstep(-0.56, -0.98, vPosW.y) * 0.28;
+  float totalMist = clamp(depthMist + horizonMist * (1.0 - depthMist * 0.5) + uScrollSink * 0.55, 0.0, 0.92);
+  srgb = mix(srgb, uCream, totalMist);
+
+  float finalAlpha = alphaEdge * (1.0 - uScrollSink * 0.35);
+  fragColor = vec4(srgb * finalAlpha, finalAlpha);
+}
+`;
+
+function compileShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader | null {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    gl.deleteShader(shader);
+    return null;
+  }
+  return shader;
+}
+
+function createProgram(gl: WebGL2RenderingContext, vertSrc: string, fragSrc: string): WebGLProgram | null {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vertSrc);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fragSrc);
+  if (!vs || !fs) {
+    if (vs) gl.deleteShader(vs);
+    if (fs) gl.deleteShader(fs);
+    return null;
+  }
+  const prog = gl.createProgram();
+  if (!prog) {
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    return null;
+  }
+  gl.attachShader(prog, vs);
+  gl.attachShader(prog, fs);
+  gl.linkProgram(prog);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    gl.deleteProgram(prog);
+    return null;
+  }
+  return prog;
+}
+
+function buildMobiusGeometry(): { vertices: Float32Array; indices: Uint16Array } {
+  const cols = PHI_SEGS + 1;
+  const rows = U_SEGS + 1;
+  const vertices = new Float32Array(rows * cols * 2);
+  let vOff = 0;
+  for (let i = 0; i < rows; i++) {
+    const u = (i / U_SEGS) * TAU;
+    for (let j = 0; j < cols; j++) {
+      const phi = (j / PHI_SEGS) * TAU;
+      vertices[vOff++] = u;
+      vertices[vOff++] = phi;
+    }
+  }
+
+  const indices = new Uint16Array(U_SEGS * PHI_SEGS * 6);
+  let iOff = 0;
+  for (let i = 0; i < U_SEGS; i++) {
+    for (let j = 0; j < PHI_SEGS; j++) {
+      const v00 = i * cols + j;
+      const v01 = i * cols + (j + 1);
+      const v10 = (i + 1) * cols + j;
+      const v11 = (i + 1) * cols + (j + 1);
+      indices[iOff++] = v00;
+      indices[iOff++] = v01;
+      indices[iOff++] = v11;
+      indices[iOff++] = v00;
+      indices[iOff++] = v11;
+      indices[iOff++] = v10;
+    }
+  }
+  return { vertices, indices };
+}
+
+export default function HeroRibbon({
+  className,
+  delay = 120,
+  portalScale = 1,
+  introProgress,
+}: HeroRibbonProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const portalScaleRef = useRef(portalScale);
+  const introProgressRef = useRef(introProgress);
+  const redrawRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    portalScaleRef.current = portalScale;
+    introProgressRef.current = introProgress;
+    redrawRef.current?.();
+  }, [portalScale, introProgress]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
+    if (!canvas) return;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const seen = document.documentElement.classList.contains("intro-seen");
     const introMs = seen ? 700 : INTRO_MS;
     const wait = seen ? 0 : delay;
     const fine = window.matchMedia("(pointer: fine)").matches;
-    const frames = Array.from({ length: SEGMENTS + 1 }, (_, i) => frame((i / SEGMENTS) * TAU));
 
-    let w = 0, h = 0, dpr = 1;
-    let raf = 0, visible = true, start = 0, last = 0, clock = 0;
+    let w = 0;
+    let h = 0;
+    let dpr = 1;
+    let raf = 0;
+    let visible = true;
+    let start = 0;
+    let last = 0;
+    let clock = 0;
+
     const lean = { x: 0, y: 0, tx: 0, ty: 0 };
+    const pointer = {
+      active: 0,
+      targetActive: 0,
+      targetX: 0,
+      targetY: 0,
+      smoothX: 0,
+      smoothY: 0,
+      hasCoords: false,
+      u: 0,
+      ringDist: 1,
+      light: norm([-0.3, 0.4, 0.85]) as V3,
+    };
+    const pulses: PulseWave[] = [];
+    let smoothScroll = reduce ? 0 : Math.min(window.scrollY, 1200);
+    let currentView: View = { ...DEFAULT_VIEW };
+    let currentTwist = DEFAULT_TWIST_OFFSET;
+    let currentScale = 1;
+    let currentCx = 0;
+    let currentCy = 0;
+
+    const gl = canvas.getContext("webgl2", {
+      alpha: true,
+      antialias: true,
+      premultipliedAlpha: true,
+      powerPreference: "high-performance",
+    });
+
+    let shadowProg: WebGLProgram | null = null;
+    let mobiusProg: WebGLProgram | null = null;
+    let shadowVao: WebGLVertexArrayObject | null = null;
+    let shadowVbo: WebGLBuffer | null = null;
+    let mobiusVao: WebGLVertexArrayObject | null = null;
+    let mobiusVbo: WebGLBuffer | null = null;
+    let mobiusEbo: WebGLBuffer | null = null;
+    let indexCount = 0;
+    let useWebGL = false;
+
+    if (gl) {
+      shadowProg = createProgram(gl, SHADOW_VERT, SHADOW_FRAG);
+      mobiusProg = createProgram(gl, MOBIUS_VERT, MOBIUS_FRAG);
+      if (shadowProg && mobiusProg) {
+        shadowVao = gl.createVertexArray();
+        shadowVbo = gl.createBuffer();
+        gl.bindVertexArray(shadowVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, shadowVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        const geom = buildMobiusGeometry();
+        indexCount = geom.indices.length;
+        mobiusVao = gl.createVertexArray();
+        mobiusVbo = gl.createBuffer();
+        mobiusEbo = gl.createBuffer();
+        gl.bindVertexArray(mobiusVao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, mobiusVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, geom.vertices, gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mobiusEbo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geom.indices, gl.STATIC_DRAW);
+
+        gl.bindVertexArray(null);
+        useWebGL = true;
+      }
+    }
+
+    const ctx2d = useWebGL ? null : canvas.getContext("2d");
+    if (!useWebGL && !ctx2d) return;
+
+    const uShadowNdcScale = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uNdcScale") : null;
+    const uShadowAlpha = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uAlpha") : null;
+    const uShadowScrollSink = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uScrollSink") : null;
+    const uShadowRotX = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uRotX") : null;
+    const uShadowRotY = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uRotY") : null;
+
+    const uLoc =
+      useWebGL && gl && mobiusProg
+        ? {
+            twistOffset: gl.getUniformLocation(mobiusProg, "uTwistOffset"),
+            twistCenter: gl.getUniformLocation(mobiusProg, "uTwistCenter"),
+            twistShape: gl.getUniformLocation(mobiusProg, "uTwistShape"),
+            zwave: gl.getUniformLocation(mobiusProg, "uZwave"),
+            ellipseRx: gl.getUniformLocation(mobiusProg, "uEllipseRx"),
+            ellipseRy: gl.getUniformLocation(mobiusProg, "uEllipseRy"),
+            halfWidth: gl.getUniformLocation(mobiusProg, "uHalfWidth"),
+            halfThick: gl.getUniformLocation(mobiusProg, "uHalfThick"),
+            rotX: gl.getUniformLocation(mobiusProg, "uRotX"),
+            rotY: gl.getUniformLocation(mobiusProg, "uRotY"),
+            rotZ: gl.getUniformLocation(mobiusProg, "uRotZ"),
+            distance: gl.getUniformLocation(mobiusProg, "uDistance"),
+            ndcScale: gl.getUniformLocation(mobiusProg, "uNdcScale"),
+            ptrProx: gl.getUniformLocation(mobiusProg, "uPtrProx"),
+            ptrU: gl.getUniformLocation(mobiusProg, "uPtrU"),
+            ptrLight: gl.getUniformLocation(mobiusProg, "uPtrLight"),
+            pulses:
+              gl.getUniformLocation(mobiusProg, "uPulses[0]") ??
+              gl.getUniformLocation(mobiusProg, "uPulses"),
+            progress: gl.getUniformLocation(mobiusProg, "uProgress"),
+            reduceMotion: gl.getUniformLocation(mobiusProg, "uReduceMotion"),
+            ambientS: gl.getUniformLocation(mobiusProg, "uAmbientS"),
+            cream: gl.getUniformLocation(mobiusProg, "uCream"),
+            scrollSink: gl.getUniformLocation(mobiusProg, "uScrollSink"),
+          }
+        : null;
 
     const size = () => {
       const r = canvas.getBoundingClientRect();
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       w = r.width;
       h = r.height;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      canvas.width = Math.max(1, Math.round(w * dpr));
+      canvas.height = Math.max(1, Math.round(h * dpr));
+      if (useWebGL && gl) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+      }
+    };
+
+    const updatePointerMetrics = () => {
+      if (w <= 0 || h <= 0 || currentScale <= 0 || !pointer.hasCoords) return;
+      const rect = canvas.getBoundingClientRect();
+      const lx = pointer.smoothX - rect.left - currentCx;
+      const ly = pointer.smoothY - rect.top - currentCy;
+      const nx = lx / currentScale;
+      const ny = ly / currentScale;
+      const unskewY = ny / Math.max(0.45, Math.cos(currentView.rotX));
+      const ex = nx / ELLIPSE_RX;
+      const ey = unskewY / ELLIPSE_RY;
+      const rawAngle = Math.atan2(ey, ex);
+      pointer.u = ((rawAngle - (currentView.rotZ ?? 0)) % TAU + TAU) % TAU;
+      pointer.ringDist = Math.abs(Math.hypot(ex, ey) - 1);
+      pointer.light = norm([
+        Math.max(-0.9, Math.min(0.9, nx * 0.7)),
+        Math.max(-0.9, Math.min(0.9, -ny * 0.7)),
+        0.78,
+      ]);
+    };
+
+    const pulseVec = new Float32Array(16);
+
+    const drawWebGL = (progress: number) => {
+      if (!gl || !shadowProg || !mobiusProg || !uLoc) return;
+      const pScale = portalScaleRef.current;
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (w <= 0 || h <= 0 || pScale <= 0.01) return;
+
+      const isMobile = w < 540;
+      const scrollVal = reduce ? 0 : smoothScroll;
+      const scrollSink = reduce ? 0 : Math.min(1, Math.max(0, scrollVal / 700));
+      const parallaxY = reduce ? 0 : scrollSink * 52;
+      canvas.style.transform = parallaxY > 0.05 ? `translate3d(0, ${parallaxY.toFixed(2)}px, 0)` : "";
+
+      const breath = reduce ? 1 : 1 + Math.sin(clock * 0.0011) * 0.014;
+      const introUnfold = 0.92 + 0.08 * progress;
+      // Circular Mobius sculpture sized cleanly for the ~70% rising arch above the horizon line
+      const ringScaleFactor = (isMobile ? 0.38 : 0.425) * breath * pScale * introUnfold;
+      const ndcScale = ringScaleFactor * 2.0;
+
+      const rotX =
+        DEFAULT_VIEW.rotX +
+        (reduce ? 0 : Math.sin(clock * 0.00042 + 0.7) * 0.06 + lean.y * 0.16 + scrollSink * 0.22) +
+        (1.0 - progress) * 0.12;
+      const rotY =
+        DEFAULT_VIEW.rotY +
+        (reduce ? 0 : Math.sin(clock * 0.00055) * 0.14 + lean.x * 0.22);
+      const rotZ =
+        (DEFAULT_VIEW.rotZ ?? 0) +
+        (reduce ? 0 : Math.sin(clock * 0.00032 + 1.4) * 0.045 + lean.x * 0.045 + scrollSink * 0.16);
+      const twistOffset =
+        DEFAULT_TWIST_OFFSET +
+        (reduce ? 0 : Math.sin(clock * 0.00045) * 0.12 + scrollSink * 0.14);
+
+      currentView = { rotX, rotY, rotZ, distance: DEFAULT_VIEW.distance };
+      currentTwist = twistOffset;
+      currentScale = Math.min(w, h) * ringScaleFactor;
+      currentCx = w * 0.5;
+      currentCy = h * 0.5;
+
+      if (!reduce && pointer.active > 0.005) {
+        updatePointerMetrics();
+      }
+
+      const ptrProx = reduce
+        ? 0
+        : pointer.active * Math.exp(-(pointer.ringDist * pointer.ringDist) / 0.18);
+
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+      // Pass 1: Soft recessed ambient shadow & warm light pool beneath the sculpture
+      if (progress > 0.05) {
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.CULL_FACE);
+        gl.useProgram(shadowProg);
+        gl.uniform1f(uShadowNdcScale, ndcScale);
+        gl.uniform1f(uShadowAlpha, Math.min(1, progress * 1.15));
+        gl.uniform1f(uShadowScrollSink, scrollSink);
+        gl.uniform1f(uShadowRotX, -rotX);
+        gl.uniform1f(uShadowRotY, rotY);
+        gl.bindVertexArray(shadowVao);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      // Pass 2: High-poly anisotropic brushed-bronze Mobius sculpture
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      if (progress >= 0.998) {
+        gl.disable(gl.BLEND);
+        gl.enable(gl.CULL_FACE);
+        gl.cullFace(gl.BACK);
+      } else {
+        gl.enable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+      }
+
+      gl.useProgram(mobiusProg);
+      gl.uniform1f(uLoc.twistOffset, twistOffset);
+      gl.uniform1f(uLoc.twistCenter, DEFAULT_TWIST_CENTER);
+      gl.uniform1f(uLoc.twistShape, TWIST_SHAPE_AMP);
+      gl.uniform1f(uLoc.zwave, Z_WAVE);
+      gl.uniform1f(uLoc.ellipseRx, ELLIPSE_RX);
+      gl.uniform1f(uLoc.ellipseRy, ELLIPSE_RY);
+      gl.uniform1f(uLoc.halfWidth, HALF_WIDTH);
+      gl.uniform1f(uLoc.halfThick, HALF_THICKNESS);
+      // Right-handed +Y-up rotation sign alignment with screen-down Y convention
+      gl.uniform1f(uLoc.rotX, -rotX);
+      gl.uniform1f(uLoc.rotY, rotY);
+      gl.uniform1f(uLoc.rotZ, -rotZ);
+      gl.uniform1f(uLoc.distance, DEFAULT_VIEW.distance);
+      gl.uniform1f(uLoc.ndcScale, ndcScale);
+      gl.uniform1f(uLoc.ptrProx, ptrProx);
+      gl.uniform1f(uLoc.ptrU, pointer.u);
+      gl.uniform3f(uLoc.ptrLight, pointer.light[0], pointer.light[1], pointer.light[2]);
+      gl.uniform1f(uLoc.progress, progress);
+      gl.uniform1f(uLoc.reduceMotion, reduce ? 1.0 : 0.0);
+      gl.uniform1f(uLoc.ambientS, reduce ? 3.97 * Math.PI : (clock * 0.00095) % FOUR_PI);
+      gl.uniform3f(uLoc.cream, CREAM_SRGB[0], CREAM_SRGB[1], CREAM_SRGB[2]);
+      gl.uniform1f(uLoc.scrollSink, scrollSink);
+
+      pulseVec.fill(0);
+      for (let i = 0; i < 4; i++) {
+        if (i < pulses.length) {
+          pulseVec[i * 4] = pulses[i].s0;
+          pulseVec[i * 4 + 1] = pulses[i].age;
+          pulseVec[i * 4 + 2] = pulses[i].duration;
+          pulseVec[i * 4 + 3] = 1.0;
+        }
+      }
+      gl.uniform4fv(uLoc.pulses, pulseVec);
+
+      gl.bindVertexArray(mobiusVao);
+      gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+      gl.bindVertexArray(null);
+    };
+
+    const drawFallback2D = (progress: number) => {
+      if (!ctx2d) return;
+      ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx2d.clearRect(0, 0, w, h);
+
+      const pScale = portalScaleRef.current;
+      if (w <= 0 || h <= 0 || pScale <= 0.01) return;
+
+      const isMobile = w < 540;
+      const scrollVal = reduce ? 0 : smoothScroll;
+      const scrollSink = reduce ? 0 : Math.min(1, Math.max(0, scrollVal / 700));
+      const parallaxY = reduce ? 0 : scrollSink * 52;
+      canvas.style.transform = parallaxY > 0.05 ? `translate3d(0, ${parallaxY.toFixed(2)}px, 0)` : "";
+
+      const breath = reduce ? 1 : 1 + Math.sin(clock * 0.0011) * 0.014;
+      const baseScale = (isMobile ? Math.min(w, h) * 0.38 : Math.min(w, h) * 0.425) * breath;
+      const scale = baseScale * pScale * (0.92 + 0.08 * progress);
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+
+      const view: View = {
+        ...DEFAULT_VIEW,
+        rotX:
+          DEFAULT_VIEW.rotX +
+          (reduce ? 0 : Math.sin(clock * 0.00042 + 0.7) * 0.06 + lean.y * 0.16 + scrollSink * 0.22) +
+          (1.0 - progress) * 0.12,
+        rotY:
+          DEFAULT_VIEW.rotY +
+          (reduce ? 0 : Math.sin(clock * 0.00055) * 0.14 + lean.x * 0.22),
+        rotZ:
+          (DEFAULT_VIEW.rotZ ?? 0) +
+          (reduce ? 0 : Math.sin(clock * 0.00032 + 1.4) * 0.045 + lean.x * 0.045 + scrollSink * 0.16),
+      };
+      const twistOffset =
+        DEFAULT_TWIST_OFFSET +
+        (reduce ? 0 : Math.sin(clock * 0.00045) * 0.12 + scrollSink * 0.14);
+
+      const smoothstep01 = (e0: number, e1: number, x: number) => {
+        const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+      };
+      const mistForPoint = (y: number, z: number) => {
+        const depthMist = (1 - smoothstep01(-0.85, 0.20, z)) * 0.40;
+        const horizonMist = smoothstep01(0.56, 0.98, y) * 0.28;
+        return Math.min(0.92, Math.max(0, depthMist + horizonMist * (1 - depthMist * 0.5) + scrollSink * 0.55));
+      };
+
+      currentView = view;
+      currentTwist = twistOffset;
+      currentScale = scale;
+      currentCx = cx;
+      currentCy = cy;
+
+      if (!reduce && pointer.active > 0.005) {
+        updatePointerMetrics();
+      }
+
+      const sx = (x: number) => cx + x * scale;
+      const sy = (y: number) => cy + y * scale;
+      const ptrProx = reduce
+        ? 0
+        : pointer.active * Math.exp(-(pointer.ringDist * pointer.ringDist) / 0.18);
+
+      const frames: MobiusFrame[] = new Array(FALLBACK_SEGS + 1);
+      for (let i = 0; i <= FALLBACK_SEGS; i++) {
+        const u = (i / FALLBACK_SEGS) * TAU;
+        frames[i] = frame(u, twistOffset, 0);
+      }
+
+      const shown = Math.floor(FALLBACK_SEGS * Math.min(1, progress * 1.04));
+      if (shown <= 0) return;
+
+      const quads: RenderQuad[] = [];
+      const ptrLight: V3 | undefined =
+        ptrProx > 0.01 ? [pointer.light[0], -pointer.light[1], pointer.light[2]] : undefined;
+      const ptrPull = ptrProx * 0.95;
+
+      for (let i = 0; i < shown; i++) {
+        const f0 = frames[i];
+        const f1 = frames[i + 1];
+        const midP = mul(add(f0.p, f1.p), 0.5);
+        const rp = rotate(midP, view);
+        const toCam = norm([-rp[0], -rp[1], view.distance - rp[2]]);
+
+        const topOut0 = surfacePoint(f0, 1, EDGE_THICKNESS, view);
+        const topMid0 = surfacePoint(f0, 0, CROWN_OFFSET, view);
+        const topIn0 = surfacePoint(f0, -1, EDGE_THICKNESS, view);
+        const botOut0 = surfacePoint(f0, 1, -EDGE_THICKNESS, view);
+        const botMid0 = surfacePoint(f0, 0, -CROWN_OFFSET, view);
+        const botIn0 = surfacePoint(f0, -1, -EDGE_THICKNESS, view);
+
+        const topOut1 = surfacePoint(f1, 1, EDGE_THICKNESS, view);
+        const topMid1 = surfacePoint(f1, 0, CROWN_OFFSET, view);
+        const topIn1 = surfacePoint(f1, -1, EDGE_THICKNESS, view);
+        const botOut1 = surfacePoint(f1, 1, -EDGE_THICKNESS, view);
+        const botMid1 = surfacePoint(f1, 0, -CROWN_OFFSET, view);
+        const botIn1 = surfacePoint(f1, -1, -EDGE_THICKNESS, view);
+
+        const pushBevelFacet = (
+          sideSign: 1 | -1,
+          halfSign: 1 | -1,
+          a: ProjectedPoint,
+          b: ProjectedPoint,
+          c: ProjectedPoint,
+          d: ProjectedPoint
+        ) => {
+          const geomN = norm(add(facetGeomNormal(f0, sideSign, halfSign), facetGeomNormal(f1, sideSign, halfSign)));
+          const rnGeom = rotate(geomN, view);
+          if (dot(rnGeom, toCam) <= -0.025) return;
+
+          const shadeN = norm(add(facetShadeNormal(f0, sideSign, halfSign), facetShadeNormal(f1, sideSign, halfSign)));
+          const rnShade = rotate(shadeN, view);
+          const zMid = (a.z + b.z + c.z + d.z) * 0.25;
+          const baseCol = shadeBroadFace(rnShade, rp, halfSign * 0.45, view.distance, ptrLight, ptrPull);
+          const [r, g, bl] = mixRgb(baseCol, CREAM_RGB, mistForPoint(rp[1], zMid));
+          quads.push({
+            a,
+            b,
+            c,
+            d,
+            z: zMid,
+            fill: `rgb(${r},${g},${bl})`,
+          });
+        };
+
+        pushBevelFacet(1, 1, topMid0, topOut0, topOut1, topMid1);
+        pushBevelFacet(1, -1, topIn0, topMid0, topMid1, topIn1);
+        pushBevelFacet(-1, 1, botOut0, botMid0, botMid1, botOut1);
+        pushBevelFacet(-1, -1, botMid0, botIn0, botIn1, botMid1);
+
+        const avgW = norm(add(f0.w, f1.w));
+        const rwPos = rotate(avgW, view);
+        if (dot(rwPos, toCam) > -0.025) {
+          const zMid = (topOut0.z + botOut0.z + botOut1.z + topOut1.z) * 0.25;
+          const [r, g, b] = mixRgb(shadeEdgeWall(rwPos, rp, view.distance), CREAM_RGB, mistForPoint(rp[1], zMid));
+          quads.push({
+            a: topOut0,
+            b: botOut0,
+            c: botOut1,
+            d: topOut1,
+            z: zMid,
+            fill: `rgb(${r},${g},${b})`,
+          });
+        }
+        const rwNeg: V3 = [-rwPos[0], -rwPos[1], -rwPos[2]];
+        if (dot(rwNeg, toCam) > -0.025) {
+          const zMid = (botIn0.z + topIn0.z + topIn1.z + botIn1.z) * 0.25;
+          const [r, g, b] = mixRgb(shadeEdgeWall(rwNeg, rp, view.distance), CREAM_RGB, mistForPoint(rp[1], zMid));
+          quads.push({
+            a: botIn0,
+            b: topIn0,
+            c: topIn1,
+            d: botIn1,
+            z: zMid,
+            fill: `rgb(${r},${g},${b})`,
+          });
+        }
+      }
+
+      // Soft warm recessed shadow & champagne pool before quads
+      if (progress > 0.05) {
+        const poolGrad = ctx2d.createRadialGradient(
+          cx + scale * 0.05,
+          cy + scale * 0.08,
+          scale * 0.15,
+          cx + scale * 0.05,
+          cy + scale * 0.08,
+          scale * 1.25
+        );
+        const fade = Math.min(1, progress * 1.15) * (1 - scrollSink * 0.78);
+        poolGrad.addColorStop(0, `rgba(189,138,66,${(0.036 * fade).toFixed(3)})`);
+        poolGrad.addColorStop(0.75, `rgba(41,27,14,${(0.065 * fade).toFixed(3)})`);
+        poolGrad.addColorStop(1, "rgba(247,241,230,0)");
+        ctx2d.fillStyle = poolGrad;
+        ctx2d.fillRect(0, 0, w, h);
+      }
+
+      ctx2d.globalAlpha = 1 - scrollSink * 0.35;
+      quads.sort((p, q) => p.z - q.z);
+      ctx2d.lineJoin = "round";
+      ctx2d.lineWidth = 0.55;
+      for (const q of quads) {
+        ctx2d.fillStyle = q.fill;
+        ctx2d.strokeStyle = q.fill;
+        ctx2d.beginPath();
+        ctx2d.moveTo(sx(q.a.x), sy(q.a.y));
+        ctx2d.lineTo(sx(q.b.x), sy(q.b.y));
+        ctx2d.lineTo(sx(q.c.x), sy(q.c.y));
+        ctx2d.lineTo(sx(q.d.x), sy(q.d.y));
+        ctx2d.closePath();
+        ctx2d.fill();
+        ctx2d.stroke();
+      }
+
+      // Embedded 4*PI liquid-gold sheen current (zero external dots/lines)
+      const inlayAlpha = Math.min(1, Math.max(0, (progress - 0.28) / 0.72));
+      if (inlayAlpha > 0.01 && shown > 2) {
+        const ambientS = reduce ? 3.97 * Math.PI : (clock * 0.00095) % FOUR_PI;
+        const maxLapStep = shown === FALLBACK_SEGS ? FALLBACK_SEGS * 2 : shown;
+        ctx2d.lineCap = "round";
+        for (let i = 0; i < maxLapStep; i++) {
+          const lap2 = i >= FALLBACK_SEGS;
+          const idx0 = i % FALLBACK_SEGS;
+          const idx1 = (i + 1) % FALLBACK_SEGS;
+          const f0 = frames[idx0];
+          const f1 = frames[idx1];
+          const sign0 = lap2 ? -1 : 1;
+          const sign1 = !lap2 && idx1 === 0 ? -1 : lap2 && idx1 === 0 ? 1 : sign0;
+          const sMid = ((i + 0.5) / (FALLBACK_SEGS * 2)) * FOUR_PI;
+          const midN: V3 = mul(add(mul(f0.n, sign0), mul(f1.n, sign1)), 0.5);
+          const rn = rotate(midN, view);
+          const rp = rotate(mul(add(f0.p, f1.p), 0.5), view);
+          const toCam = norm([-rp[0], -rp[1], view.distance - rp[2]]);
+          const vis = Math.min(1, Math.max(0, (dot(rn, toCam) + 0.06) / 0.28));
+          if (vis <= 0.02) continue;
+
+          const dAmb = angularDist(sMid, ambientS, FOUR_PI);
+          let energy = Math.exp(-(dAmb * dAmb) / 0.34);
+          for (const pw of pulses) {
+            const prog = Math.min(1, Math.max(0, pw.age / pw.duration));
+            const headS = (pw.s0 + prog * FOUR_PI) % FOUR_PI;
+            const dClick = angularDist(sMid, headS, FOUR_PI);
+            const fadeIn = Math.min(1, prog / 0.08);
+            const fadeOut = 1 - Math.min(1, Math.max(0, (prog - 0.45) / 0.55));
+            const env = fadeIn * fadeOut;
+            energy = Math.max(energy, env * 1.25 * Math.exp(-(dClick * dClick) / 0.20));
+          }
+
+          const tFil = CROWN_OFFSET - FILAMENT_V * (CROWN_OFFSET - EDGE_THICKNESS);
+          const p0 = projectRotated(
+            rotate(add(f0.p, add(mul(f0.w, sign0 * FILAMENT_V * HALF_WIDTH), mul(f0.n, sign0 * tFil * HALF_THICKNESS))), view),
+            view.distance
+          );
+          const p1 = projectRotated(
+            rotate(add(f1.p, add(mul(f1.w, sign1 * FILAMENT_V * HALF_WIDTH), mul(f1.n, sign1 * tFil * HALF_THICKNESS))), view),
+            view.distance
+          );
+
+          const [fr, fg, fb] = mixRgb(rimColor(sMid, rn, ptrProx), [255, 241, 208], Math.min(1, 0.35 + energy * 0.65));
+          ctx2d.strokeStyle = `rgba(${fr},${fg},${fb},${(inlayAlpha * vis * (0.22 + 0.65 * energy)).toFixed(3)})`;
+          ctx2d.lineWidth = 1.1 + energy * 1.4;
+          ctx2d.beginPath();
+          ctx2d.moveTo(sx(p0.x), sy(p0.y));
+          ctx2d.lineTo(sx(p1.x), sy(p1.y));
+          ctx2d.stroke();
+        }
+      }
+      ctx2d.globalAlpha = 1;
     };
 
     const draw = (progress: number) => {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-      const scale = Math.min(w * 0.4, h * 0.8);
-      const cx = w / 2, cy = h / 2;
-      const view: View = {
-        ...DEFAULT_VIEW,
-        rotY: DEFAULT_VIEW.rotY + Math.sin(clock * 0.00021) * 0.16 + lean.x * 0.12 + Math.min(window.scrollY, 1000) * 0.0003,
-        rotX: DEFAULT_VIEW.rotX + Math.sin(clock * 0.00016) * 0.05 + lean.y * 0.08,
-      };
-      const sx = (x: number) => cx + x * scale * 1.12; // a little wider than tall, so the loops clear the words
-      const sy = (y: number) => cy + y * scale;
-      const wiresIn = Math.min(1, Math.max(0, (progress - 0.35) / 0.65));
-
-      // fine wires round the band, behind it
-      if (wiresIn > 0) {
-        ctx.lineWidth = 0.7;
-        for (const v of WIRES) {
-          const a = (0.34 - Math.abs(v) * 0.042) * wiresIn;
-          if (a <= 0) continue;
-          ctx.strokeStyle = `rgba(190,146,80,${a})`;
-          ctx.beginPath();
-          for (let i = 0; i <= SEGMENTS; i += 2) {
-            const p = point(0, v, view, frames[i]);
-            if (i === 0) ctx.moveTo(sx(p.x), sy(p.y));
-            else ctx.lineTo(sx(p.x), sy(p.y));
-          }
-          ctx.stroke();
-        }
-      }
-
-      // the band itself: quads sorted far to near, each lit by its own normal
-      const glintAt = (clock * 0.00012) % TAU;
-      const shown = Math.floor(SEGMENTS * Math.min(1, progress * 1.12));
-      const quads = [];
-      for (let i = 0; i < shown; i++) {
-        const f0 = frames[i], f1 = frames[i + 1];
-        const a = point(0, -1, view, f0), b = point(0, 1, view, f0);
-        const c = point(0, 1, view, f1), d = point(0, -1, view, f1);
-        quads.push({ a, b, c, d, z: (a.z + b.z + c.z + d.z) / 4, i, n: f0.n });
-      }
-      quads.sort((p, q) => p.z - q.z);
-      ctx.lineJoin = "round";
-      for (const q of quads) {
-        const t = (q.i / SEGMENTS) * TAU;
-        let gap = Math.abs(t - glintAt);
-        gap = Math.min(gap, TAU - gap);
-        const lit = shade(q.n, view);
-        const k = 0.12 + 0.78 * lit + 0.22 * Math.pow(lit, 14) + 0.2 * Math.exp(-(gap * gap) / 0.05);
-        const [r, g, b] = gold(k);
-        ctx.fillStyle = ctx.strokeStyle = `rgb(${r},${g},${b})`;
-        ctx.lineWidth = 0.6;
-        ctx.beginPath();
-        ctx.moveTo(sx(q.a.x), sy(q.a.y));
-        ctx.lineTo(sx(q.b.x), sy(q.b.y));
-        ctx.lineTo(sx(q.c.x), sy(q.c.y));
-        ctx.lineTo(sx(q.d.x), sy(q.d.y));
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // a thin darker rim on both edges gives the band its thickness
-      ctx.lineWidth = 0.8;
-      ctx.strokeStyle = "rgba(122,76,23,0.35)";
-      for (const v of [-1, 1]) {
-        ctx.beginPath();
-        for (let i = 0; i <= shown; i++) {
-          const p = point(0, v, view, frames[i]);
-          if (i === 0) ctx.moveTo(sx(p.x), sy(p.y));
-          else ctx.lineTo(sx(p.x), sy(p.y));
-        }
-        ctx.stroke();
-      }
+      if (useWebGL) drawWebGL(progress);
+      else drawFallback2D(progress);
     };
 
     const tick = (t: number) => {
@@ -127,22 +1094,63 @@ export default function HeroRibbon({ className, delay = 120 }: { className?: str
       const dt = last ? Math.min(64, t - last) : 16;
       last = t;
       clock += dt;
-      lean.x += (lean.tx - lean.x) * 0.05;
-      lean.y += (lean.ty - lean.y) * 0.05;
-      draw(easeOutExpo(Math.min(1, Math.max(0, (t - start - wait) / introMs))));
+
+      // Frame-rate independent exponential spring damping for silky gyroscopic smoothness
+      const k = 1 - Math.exp(-(dt * 0.001) * 3.4);
+      lean.x += (lean.tx - lean.x) * k;
+      lean.y += (lean.ty - lean.y) * k;
+      pointer.active += (pointer.targetActive - pointer.active) * k;
+      if (pointer.hasCoords) {
+        pointer.smoothX += (pointer.targetX - pointer.smoothX) * k;
+        pointer.smoothY += (pointer.targetY - pointer.smoothY) * k;
+      }
+      const targetScroll = Math.min(window.scrollY, 1200);
+      smoothScroll += (targetScroll - smoothScroll) * k;
+
+      for (let i = pulses.length - 1; i >= 0; i--) {
+        pulses[i].age += dt;
+        if (pulses[i].age >= pulses[i].duration) {
+          pulses.splice(i, 1);
+        }
+      }
+
+      const extProgress = introProgressRef.current;
+      const progress =
+        typeof extProgress === "number"
+          ? Math.min(1, Math.max(0, extProgress))
+          : easeOutExpo(Math.min(1, Math.max(0, (t - start - wait) / introMs)));
+
+      draw(progress);
       if (visible) raf = requestAnimationFrame(tick);
     };
 
     size();
     if (reduce) {
       clock = 0;
-      draw(1);
+      const renderReduced = () => {
+        const ext = introProgressRef.current;
+        draw(typeof ext === "number" ? Math.min(1, Math.max(0, ext)) : 1);
+      };
+      redrawRef.current = renderReduced;
+      renderReduced();
       const ro = new ResizeObserver(() => {
         size();
-        draw(1);
+        renderReduced();
       });
       ro.observe(canvas);
-      return () => ro.disconnect();
+      return () => {
+        redrawRef.current = null;
+        ro.disconnect();
+        if (useWebGL && gl) {
+          if (shadowVao) gl.deleteVertexArray(shadowVao);
+          if (shadowVbo) gl.deleteBuffer(shadowVbo);
+          if (mobiusVao) gl.deleteVertexArray(mobiusVao);
+          if (mobiusVbo) gl.deleteBuffer(mobiusVbo);
+          if (mobiusEbo) gl.deleteBuffer(mobiusEbo);
+          if (shadowProg) gl.deleteProgram(shadowProg);
+          if (mobiusProg) gl.deleteProgram(mobiusProg);
+        }
+      };
     }
 
     const wake = () => {
@@ -150,8 +1158,10 @@ export default function HeroRibbon({ className, delay = 120 }: { className?: str
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(tick);
     };
+
     const ro = new ResizeObserver(size);
     ro.observe(canvas);
+
     let onScreen = true;
     const io = new IntersectionObserver(([e]) => {
       onScreen = e.isIntersecting;
@@ -160,26 +1170,99 @@ export default function HeroRibbon({ className, delay = 120 }: { className?: str
       if (visible && !was) wake();
     });
     io.observe(canvas);
+
     const onVis = () => {
       const was = visible;
       visible = onScreen && !document.hidden;
       if (visible && !was) wake();
     };
     document.addEventListener("visibilitychange", onVis);
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      lean.tx = (e.clientX / window.innerWidth - 0.5) * 2;
-      lean.ty = (e.clientY / window.innerHeight - 0.5) * 2;
+
+    const setPointerTarget = (clientX: number, clientY: number) => {
+      lean.tx = Math.max(-1, Math.min(1, (clientX / Math.max(1, window.innerWidth) - 0.5) * 2));
+      lean.ty = Math.max(-1, Math.min(1, (clientY / Math.max(1, window.innerHeight) - 0.5) * 2));
+      pointer.targetX = clientX;
+      pointer.targetY = clientY;
+      if (!pointer.hasCoords) {
+        pointer.smoothX = clientX;
+        pointer.smoothY = clientY;
+        pointer.hasCoords = true;
+      }
+      pointer.targetActive = 1;
     };
-    if (fine) window.addEventListener("pointermove", onMove, { passive: true });
+
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && e.buttons === 0 && e.pressure === 0) return;
+      setPointerTarget(e.clientX, e.clientY);
+    };
+
+    const onLeave = () => {
+      pointer.targetActive = 0;
+      lean.tx = 0;
+      lean.ty = 0;
+    };
+
+    const onTouchEnd = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") {
+        pointer.targetActive = 0;
+        lean.tx = 0;
+        lean.ty = 0;
+      }
+    };
+
+    const onDown = (e: PointerEvent) => {
+      if (w <= 0 || h <= 0 || currentScale <= 0) return;
+      if (e.pointerType !== "mouse") {
+        setPointerTarget(e.clientX, e.clientY);
+      }
+      const rect = canvas.getBoundingClientRect();
+      const nx = (e.clientX - rect.left - currentCx) / currentScale;
+      const ny = (e.clientY - rect.top - currentCy) / currentScale;
+      const unskewY = ny / Math.max(0.45, Math.cos(currentView.rotX));
+      const rawAngle = Math.atan2(unskewY / ELLIPSE_RY, nx / ELLIPSE_RX);
+      const uClick = ((rawAngle - (currentView.rotZ ?? 0)) % TAU + TAU) % TAU;
+
+      const fClick = frame(uClick, currentTwist, 0);
+      const rn = rotate(fClick.n, currentView);
+      const rp = rotate(fClick.p, currentView);
+      const toCam = norm([-rp[0], -rp[1], currentView.distance - rp[2]]);
+      const s0 = dot(rn, toCam) >= 0 ? uClick : uClick + TAU;
+
+      if (pulses.length >= 4) pulses.shift();
+      pulses.push({ s0, age: 0, duration: 2600 });
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("pointerup", onTouchEnd, { passive: true });
+    window.addEventListener("pointercancel", onTouchEnd, { passive: true });
+    if (fine) {
+      document.addEventListener("mouseleave", onLeave);
+    }
+    window.addEventListener("pointerdown", onDown, { passive: true });
+
     raf = requestAnimationFrame(tick);
 
     return () => {
       cancelAnimationFrame(raf);
+      redrawRef.current = null;
+      canvas.style.transform = "";
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onTouchEnd);
+      window.removeEventListener("pointercancel", onTouchEnd);
+      document.removeEventListener("mouseleave", onLeave);
+      window.removeEventListener("pointerdown", onDown);
+      if (useWebGL && gl) {
+        if (shadowVao) gl.deleteVertexArray(shadowVao);
+        if (shadowVbo) gl.deleteBuffer(shadowVbo);
+        if (mobiusVao) gl.deleteVertexArray(mobiusVao);
+        if (mobiusVbo) gl.deleteBuffer(mobiusVbo);
+        if (mobiusEbo) gl.deleteBuffer(mobiusEbo);
+        if (shadowProg) gl.deleteProgram(shadowProg);
+        if (mobiusProg) gl.deleteProgram(mobiusProg);
+      }
     };
   }, [delay]);
 

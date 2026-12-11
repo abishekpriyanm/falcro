@@ -50,7 +50,7 @@ export default function Home() {
           <div aria-hidden="true" className="hero-haze pointer-events-none absolute inset-0 -z-20" />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-1/2 -z-10 aspect-[2.15/1] w-[min(185vw,1240px)] -translate-x-1/2 -translate-y-[52%] opacity-70 sm:w-[min(130vw,1240px)] lg:opacity-100"
+            className="pointer-events-none absolute top-[62%] sm:top-[61%] lg:top-[61%] left-1/2 -z-10 aspect-square w-[min(164vw,700px)] sm:w-[min(112vw,960px)] lg:w-[min(122svh,1120px)] -translate-x-1/2 -translate-y-1/2 opacity-92 sm:opacity-95 lg:opacity-100"
           >
             <HeroRibbon />
           </div>
@@ -108,7 +108,7 @@ export default function Home() {
         </section>
 
         {/* FACTS: checkable statements, no counts */}
-        <Container>
+        <Container className="relative z-10 bg-bg">
           <ul aria-label="About Falcro Groups" className="flex flex-col items-center gap-x-6 gap-y-2 border-y border-line py-5 text-center text-[0.98rem] text-ink sm:flex-row sm:flex-wrap sm:justify-center">
             {facts.map((f, i) => (
               <li key={f} className="flex items-center gap-6">
