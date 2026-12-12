@@ -1,13 +1,13 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
-import { staggerItem } from "./reveal";
+import { motion } from "motion/react";
+import { SHOWN_WHEN_STILL, staggerItem } from "./reveal";
 
 type Step = { name: string; body: string };
 
 /*
   The six steps on one gold wave. Desktop: the wave runs left to right through six nodes, high and low in turn;
-  it draws itself once when it scrolls into view.
+  it draws itself once when it scrolls into view, or is simply there with reduced motion.
   Below 1024px: the same steps down a single gold line.
 */
 
@@ -30,15 +30,6 @@ function wave() {
 }
 
 export default function Process({ steps }: { steps: Step[] }) {
-  const reduce = useReducedMotion();
-  const draw = reduce
-    ? {}
-    : {
-        initial: { pathLength: 0 },
-        whileInView: { pathLength: 1 },
-        viewport: { once: true, margin: "-15% 0px" },
-      };
-
   return (
     <>
       {/* desktop */}
@@ -53,19 +44,19 @@ export default function Process({ steps }: { steps: Step[] }) {
               <stop offset="1" stopColor="#b47a32" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <motion.path d={wave()} fill="none" stroke="url(#wave-gold)" strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" {...draw} transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }} />
+          <motion.path d={wave()} fill="none" stroke="url(#wave-gold)" strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="motion-reduce:[stroke-dasharray:none]!" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true, margin: "-15% 0px" }} transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }} />
         </svg>
 
         <motion.ol
           data-reveal
           className="grid grid-cols-6"
-          initial={reduce ? false : "hidden"}
+          initial="hidden"
           whileInView="show"
           viewport={{ once: true, margin: "-15% 0px" }}
           variants={{ hidden: {}, show: { transition: { staggerChildren: 0.12, delayChildren: 0.2 } } }}
         >
           {steps.map((s, i) => (
-            <motion.li key={s.name} variants={staggerItem} className="group relative px-2 text-center">
+            <motion.li key={s.name} variants={staggerItem} className={`group relative px-2 text-center ${SHOWN_WHEN_STILL}`}>
               {/* the node sits on the wave above its label */}
               <span
                 aria-hidden="true"
