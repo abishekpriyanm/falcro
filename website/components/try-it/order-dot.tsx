@@ -43,8 +43,6 @@ export default function OrderDot({ within, from, rail, to, onLanded }: { within:
       const top = MENU - box.top;
       // on a phone the customer's card has scrolled away: come in from under the menu, along the ribbon
       if (start.y < top && top < end.y) start = { x: railX, y: top };
-      // on a low window the owner's list may have: go in where the card can still be seen
-      else if (end.y < top + 40 && top + 40 < start.y) end.y = top + 40;
       const d = orderPath(start, railX, end);
       glow.setAttribute("d", d);
       trail.setAttribute("d", d);

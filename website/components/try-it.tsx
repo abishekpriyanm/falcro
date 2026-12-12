@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { services } from "@/lib/content";
 import { businesses, businessOf, counterOf, demoReducer, initialDemo, NAME_MAX, rowsOf, shownName } from "@/lib/demo";
 import { scrollToId } from "@/lib/scroll";
 import { useStill } from "@/lib/use-still";
 import { SERVICE_EVENT } from "./quote-form";
 import { RibbonMark } from "./ribbon-line";
+import { Sign } from "./try-it/business-art";
 import Found from "./try-it/found";
 import OrderDot from "./try-it/order-dot";
 import Owner from "./try-it/owner";
 import Website from "./try-it/website";
 
-const DOUBLE_CLICK = 500; // ms
+const MENU = 72; // px the menu covers at the top
+const PHONE_BAR = 100; // px the call and quote bar covers at the bottom of a phone, with room for a home indicator
+const ROOM = 16; // px left free above and below
+const clearArea = () => ({ top: MENU, bottom: window.innerHeight - (window.innerWidth < 640 ? PHONE_BAR : 0) });
 
 /* "Try it with your business": the visitor's name runs through three examples, and one order crosses from the
    customer's side to the owner's. Rules and content: lib/demo.ts. Nothing typed here is stored or sent. */
@@ -20,24 +24,30 @@ export default function TryIt() {
   const [state, act] = useReducer(demoReducer, initialDemo);
   const [riding, setRiding] = useState(false);
   const stages = useRef<HTMLDivElement>(null);
-  const sentAt = useRef(0);
+  const field = useRef<HTMLInputElement>(null);
+  const sign = useRef<HTMLDivElement>(null);
   const still = useStill();
   const b = businessOf(state);
   const name = shownName(state);
 
-  // A sent order sets off once the owner's screen is in view: at once on desktop, on arrival on a phone. In view means
-  // half the card, or half the window if the card is too tall for that. Scrolled right out of view, it waits again.
-  useEffect(() => {
-    const owner = document.getElementById("try-owner");
-    if (state.phase !== "sent" || !owner) return;
+  // A sent order sets off once the owner's list can be seen: its heading and first row, where the new one lands, clear
+  // of the menu and the phone bar. Scrolled out of sight, it waits again. A layout effect, so that when the list is
+  // already in sight the button for going there never flashes up.
+  useLayoutEffect(() => {
+    const heading = document.getElementById("try-order-to");
+    const list = document.getElementById("try-owner-list");
+    if (state.phase !== "sent" || !heading || !list) return;
     const look = () => {
-      const r = owner.getBoundingClientRect();
-      const seen = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
-      if (seen <= 0) setRiding(false);
-      else if (seen >= Math.min(r.height, window.innerHeight) / 2) setRiding(true);
+      const { top, bottom } = clearArea();
+      const first = list.firstElementChild!.getBoundingClientRect();
+      const start = heading.getBoundingClientRect().top;
+      const room = first.bottom - start <= bottom - top; // not so when zoomed far in: then the row alone will do
+      if (first.bottom < top || first.top > bottom) setRiding(false);
+      else if ((room ? start : first.top) >= top && (room ? first.bottom : first.top) <= bottom) setRiding(true);
     };
-    const ro = new ResizeObserver(look); // also looks once straight away
-    ro.observe(owner);
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(document.body);
     window.addEventListener("scroll", look, { passive: true });
     window.addEventListener("resize", look);
     return () => {
@@ -48,24 +58,41 @@ export default function TryIt() {
     };
   }, [state.phase]);
 
+  // Go to the owner's card if its list then fits on the screen, or else to the list itself. Measured here rather than
+  // with scrollToId, which stops lower down: on a short screen every pixel counts.
+  const seeOwner = () => {
+    const topOf = (id: string) => document.getElementById(id)!.getBoundingClientRect().top;
+    const list = document.getElementById("try-owner-list")!.getBoundingClientRect();
+    const { top, bottom } = clearArea();
+    const fits = list.bottom - topOf("try-owner") + 2 * ROOM <= bottom - top;
+    window.scrollBy({ top: topOf(fits ? "try-owner" : "try-order-to") - top - ROOM, behavior: still ? "instant" : "smooth" });
+  };
+
+  // A phone's keyboard opens over the sign under the field: move up just enough to see the name on it, with the field
+  // still below the menu. On some phones the whole page gets shorter and the phone bar sits on top of the keyboard.
+  useEffect(() => {
+    const screen = window.visualViewport;
+    if (!screen) return;
+    const keep = () => {
+      if (document.activeElement !== field.current || !field.current || !sign.current) return;
+      const { top, bottom } = clearArea();
+      const hidden = sign.current.getBoundingClientRect().bottom + 12 - Math.min(bottom, screen.offsetTop + screen.height);
+      const room = field.current.getBoundingClientRect().top - top - 4;
+      if (hidden > 0 && room > 0) window.scrollBy({ top: Math.min(hidden, room), behavior: "instant" });
+    };
+    screen.addEventListener("resize", keep);
+    return () => screen.removeEventListener("resize", keep);
+  }, []);
+
   const travelling = state.phase === "sent" && riding;
   useEffect(() => {
     if (travelling && still) act({ type: "arrive" });
   }, [travelling, still]);
 
-  const send = () => {
-    sentAt.current = performance.now();
-    act({ type: "send" });
-  };
-  // "Try again" takes the order button's place, so the second half of a double click must not undo the order
-  const reset = () => {
-    if (performance.now() - sentAt.current > DOUBLE_CLICK) act({ type: "reset" });
-  };
-
   const chooseService = (id: string, byKeyboard: boolean) => {
     window.dispatchEvent(new CustomEvent(SERVICE_EVENT, { detail: id }));
     history.replaceState(null, "", `?service=${id}#quote`);
-    scrollToId("quote");
+    scrollToId("quote-form"); // the form itself, so the chosen service is in sight
     // carry on typing in the form; not after a tap, which would open the phone's keyboard
     if (byKeyboard) document.querySelector<HTMLElement>("#quote input")?.focus({ preventScroll: true });
   };
@@ -85,24 +112,32 @@ export default function TryIt() {
 
           <div className="mx-auto mt-10 grid max-w-[44rem] gap-5">
             <div className="grid gap-2">
-              <label htmlFor="try-name" className="text-sm font-medium text-ink">
+              <label htmlFor="try-name" className="text-[0.95rem] font-medium text-ink">
                 Your business name
               </label>
               <input
+                ref={field}
                 id="try-name"
                 type="text"
                 autoComplete="organization"
                 autoCapitalize="words"
                 spellCheck={false}
+                enterKeyHint="done"
                 maxLength={NAME_MAX}
                 placeholder={b.exampleName}
                 value={state.typed}
                 onChange={(e) => act({ type: "name", value: e.target.value })}
-                className="h-14 w-full rounded-inner border border-line-strong bg-raised px-4 text-[1.05rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate/60 focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)]"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                }}
+                className="h-14 w-full rounded-inner border border-slate/80 bg-raised px-4 text-[1.05rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)]"
               />
+              <div ref={sign} className="mt-3">
+                <Sign id={b.id} name={name} />
+              </div>
             </div>
             <fieldset>
-              <legend className="text-sm font-medium text-ink">What you do</legend>
+              <legend className="text-[0.95rem] font-medium text-ink">What you do</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {businesses.map((x) => (
                   <label key={x.id} className="cursor-pointer">
@@ -113,6 +148,7 @@ export default function TryIt() {
                   </label>
                 ))}
               </div>
+              <p className="mt-3 text-[0.95rem] text-slate">The items and numbers are samples.</p>
             </fieldset>
           </div>
 
@@ -122,7 +158,7 @@ export default function TryIt() {
             <div className="relative mt-20 grid gap-20 lg:grid-cols-2 lg:gap-24">
               <RibbonMark line="a" className="top-0 -left-2.5 sm:-left-4 lg:left-1/2" />
               <RibbonMark line="a" id="try-order-rail" className="bottom-0 -left-2.5 sm:-left-4 lg:left-1/2" />
-              <Website b={b} name={name} item={state.item} sent={state.phase !== "idle"} onItem={(index) => act({ type: "item", index })} onSend={send} onReset={reset} />
+              <Website b={b} name={name} item={state.item} sent={state.phase !== "idle"} waiting={state.phase === "sent" && !riding} onItem={(index) => act({ type: "item", index })} onSend={() => act({ type: "send" })} onSee={seeOwner} onReset={() => act({ type: "reset" })} />
               <Owner b={b} name={name} rows={rowsOf(state)} count={counterOf(state)} arrived={state.phase === "arrived"} question={state.question} onAsk={(index) => act({ type: "ask", index })} />
             </div>
             {travelling && !still ? <OrderDot within={stages} from="try-order-from" rail="try-order-rail" to="try-order-to" onLanded={() => act({ type: "arrive" })} /> : null}
@@ -130,7 +166,7 @@ export default function TryIt() {
 
           <p role="status" className="sr-only">
             {state.phase === "sent" ? `${b.sentLine} It is on its way to the owner's screen.` : null}
-            {state.phase === "arrived" ? `${b.ownerTitle}: your ${b.items[state.item].name} is at the top. ${b.counter.label}: ${counterOf(state)}.` : null}
+            {state.phase === "arrived" ? `New in ${b.ownerTitle}: ${b.items[state.item].name}. It is first in the list. ${b.counter.label}: ${counterOf(state)}.` : null}
           </p>
 
           <div className="relative mt-20 rounded-card border border-line bg-raised p-6 text-center shadow-soft sm:p-10">

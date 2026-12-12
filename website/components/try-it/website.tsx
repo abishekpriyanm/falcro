@@ -1,36 +1,47 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ArrowDown, ArrowRight, Check, Lock, RotateCcw } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, Lock } from "lucide-react";
 import { initials, type Business } from "@/lib/demo";
-import { scrollToId } from "@/lib/scroll";
 import { cn } from "@/lib/utils";
+import { Banner } from "./business-art";
 
 /*
   Stage 2 ("Win the customer"): a small interactive website for the chosen business.
-  #try-order-from stays on the main button before sending and on the confirmation box after sending,
-  so the travelling order dot always starts from the right place.
+  The last two rows never change size: the chosen item and the order button become the confirmation and the button
+  that goes to the owner's screen. #try-order-from, where the travelling order starts, is on the order button and then
+  on the confirmation.
 */
+
+const DOUBLE_CLICK = 500; // ms
+const MAIN_BUTTON =
+  "h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-champagne px-4 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_10px_24px_-14px_rgb(138_95_36/0.65)] transition-[background-color,box-shadow,transform] duration-200 hover:bg-champagne-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink";
+
 export default function Website({
   b,
   name,
   item,
   sent,
+  waiting,
   onItem,
   onSend,
+  onSee,
   onReset,
 }: {
   b: Business;
   name: string;
   item: number;
   sent: boolean;
+  waiting: boolean; // sent, but the owner's list is not in sight yet
   onItem: (i: number) => void;
   onSend: () => void;
+  onSee: () => void;
   onReset: () => void;
 }) {
   const monogram = initials(name) || "S";
   const buttonRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLDivElement>(null);
+  const sentAt = useRef(0);
   const pendingFocus = useRef<"confirm" | "button" | null>(null);
 
   useEffect(() => {
@@ -44,11 +55,23 @@ export default function Website({
   }, [sent]);
 
   const handleSend = () => {
+    sentAt.current = performance.now();
     pendingFocus.current = "confirm";
     onSend();
   };
 
+  // new buttons take the order button's place, so the second half of a double click must not press them
+  const tooSoon = () => performance.now() - sentAt.current < DOUBLE_CLICK;
+
+  const handleSee = () => {
+    if (tooSoon()) return;
+    // this button goes once the order sets off, so keep the keyboard's place beside it
+    confirmRef.current?.focus({ preventScroll: true });
+    onSee();
+  };
+
   const handleReset = () => {
+    if (tooSoon()) return;
     pendingFocus.current = "button";
     onReset();
   };
@@ -82,8 +105,10 @@ export default function Website({
             </div>
           </div>
 
-          <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
-            <div className="min-w-0">
+          <Banner id={b.id} />
+
+          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
+            <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex min-w-0 items-start gap-3 border-b border-line pb-4">
                 <span
                   aria-hidden="true"
@@ -97,16 +122,17 @@ export default function Website({
                 </div>
               </div>
 
-              <fieldset className="mt-4 min-w-0">
+              {/* beside a taller owner's screen, the choices share out the spare height */}
+              <fieldset className="mt-4 flex min-w-0 flex-1 flex-col">
                 <legend className="sr-only">Choose one</legend>
                 <p aria-hidden="true" className="mb-2.5 font-mono text-[13px] font-medium tracking-[0.06em] text-champagne-ink uppercase">
                   Choose one
                 </p>
-                <div className="grid min-w-0 gap-2.5">
+                <div className="grid min-w-0 flex-1 gap-2.5">
                   {b.items.map((it, i) => {
                     const checked = item === i;
                     return (
-                      <label key={it.name} className={cn("block min-w-0", sent ? "cursor-default" : "cursor-pointer")}>
+                      <label key={it.name} className={cn("grid min-w-0", sent ? "cursor-default" : "cursor-pointer")}>
                         <input
                           type="radio"
                           name="try-website-item"
@@ -147,61 +173,57 @@ export default function Website({
               </fieldset>
             </div>
 
-            <div className="min-w-0 pt-1">
-              <div className="mb-3 flex items-center justify-between gap-3 rounded-inner border border-line bg-surface/65 px-3.5 py-2 text-[13.5px]">
-                <span className="text-ink-soft">Selected</span>
-                <span className="truncate font-medium text-ink tabular">
-                  {selected.name}
-                  {selected.price ? ` · ${selected.price}` : ""}
-                </span>
-              </div>
-
+            <div className="grid min-w-0 gap-3 pt-1">
               {!sent ? (
-                <button
-                  ref={buttonRef}
-                  id="try-order-from"
-                  type="button"
-                  onClick={handleSend}
-                  className="inline-flex min-h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-champagne px-5 py-3 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_10px_24px_-14px_rgb(138_95_36/0.65)] transition-[background-color,box-shadow,transform] duration-200 hover:bg-champagne-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink"
-                >
-                  <span>{b.action}</span>
-                  <ArrowRight className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                </button>
-              ) : (
-                <div
-                  ref={confirmRef}
-                  id="try-order-from"
-                  tabIndex={-1}
-                  className="flex min-h-[58px] flex-wrap items-center justify-between gap-2.5 rounded-inner border border-champagne bg-champagne-wash px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                >
-                  <span className="inline-flex items-center gap-2 text-[14.5px] font-medium text-ink">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-6 shrink-0 place-items-center rounded-full bg-champagne text-ink"
-                    >
-                      <Check className="size-3.5" strokeWidth={2.5} />
+                <>
+                  <div className="flex h-12 items-center justify-between gap-3 rounded-inner border border-line bg-surface/65 px-3.5 text-[13.5px]">
+                    <span className="text-ink-soft">Selected</span>
+                    <span className="truncate font-medium text-ink tabular">
+                      {selected.name}
+                      {selected.price ? ` · ${selected.price}` : ""}
                     </span>
-                    {b.sentLine}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => scrollToId("try-owner")}
-                      className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-champagne px-4 py-2 text-center text-[13.5px] leading-snug font-medium text-ink transition-colors hover:bg-champagne-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink lg:hidden"
-                    >
-                      See it on the owner&apos;s screen
-                      <ArrowDown className="size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
-                    </button>
+                  </div>
+                  <button
+                    ref={buttonRef}
+                    id="try-order-from"
+                    type="button"
+                    onClick={handleSend}
+                    className={cn(MAIN_BUTTON, "flex")}
+                  >
+                    <span>{b.action}</span>
+                    <ArrowRight className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div
+                    ref={confirmRef}
+                    id="try-order-from"
+                    tabIndex={-1}
+                    className={cn(
+                      "flex h-12 items-center justify-between gap-2 rounded-inner border border-champagne bg-champagne-wash pr-1 pl-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                      !waiting && "lg:h-[118px] lg:pr-4 lg:pl-5", // both rows and the gap between them
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-2 text-[14.5px] font-medium text-ink">
+                      <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-champagne text-ink">
+                        <Check className="size-3.5" strokeWidth={2.5} />
+                      </span>
+                      {b.sentLine}
+                    </span>
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-raised px-3.5 text-[13.5px] font-medium text-ink transition-colors hover:border-ink/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                      className="min-h-11 shrink-0 cursor-pointer rounded-inner px-2.5 text-[13.5px] font-medium text-ink underline decoration-champagne underline-offset-[0.3em] transition-colors hover:text-champagne-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                     >
-                      <RotateCcw className="size-3.5 shrink-0 text-champagne-ink" strokeWidth={2} aria-hidden="true" />
                       Try again
                     </button>
                   </div>
-                </div>
+                  <button type="button" onClick={handleSee} className={cn(MAIN_BUTTON, "flex px-2 max-sm:text-[14.5px]", !waiting && "lg:hidden")}>
+                    <span>See it on the owner&apos;s screen</span>
+                    <ArrowDown className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </>
               )}
             </div>
           </div>

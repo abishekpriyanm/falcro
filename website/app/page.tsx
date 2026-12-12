@@ -217,7 +217,7 @@ export default function Home() {
                   We usually reply within a working day. Based in {company.city}, working with businesses across {company.country}.
                 </p>
               </div>
-              <div className="rounded-card border border-line bg-raised p-6 shadow-soft sm:p-10 lg:col-span-7">
+              <div id="quote-form" className="rounded-card border border-line bg-raised p-6 shadow-soft sm:p-10 lg:col-span-7">
                 <QuoteForm />
               </div>
             </div>
