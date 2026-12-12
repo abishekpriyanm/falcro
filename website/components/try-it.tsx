@@ -1,42 +1,65 @@
 "use client";
 
 import { useEffect, useReducer, useRef, useState } from "react";
-import { useReducedMotion } from "motion/react";
 import { services } from "@/lib/content";
 import { businesses, businessOf, counterOf, demoReducer, initialDemo, NAME_MAX, rowsOf, shownName } from "@/lib/demo";
 import { scrollToId } from "@/lib/scroll";
 import { SERVICE_EVENT } from "./quote-form";
-import { RibbonMark } from "./ribbon-line";
+import { RibbonMark, useStill } from "./ribbon-line";
 import Found from "./try-it/found";
 import OrderDot from "./try-it/order-dot";
 import Owner from "./try-it/owner";
 import Website from "./try-it/website";
 
-const STOPS = ["try-order-from", "try-order-to"];
+const DOUBLE_CLICK = 500; // ms
 
 /* "Try it with your business": the visitor's name runs through three examples, and one order crosses from the
    customer's side to the owner's. Rules and content: lib/demo.ts. Nothing typed here is stored or sent. */
 export default function TryIt() {
   const [state, act] = useReducer(demoReducer, initialDemo);
-  const [ownerSeen, setOwnerSeen] = useState(false);
+  const [riding, setRiding] = useState(false);
   const stages = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
+  const sentAt = useRef(0);
+  const still = useStill();
   const b = businessOf(state);
   const name = shownName(state);
 
+  // A sent order sets off once the owner's screen is in view: at once on desktop, on arrival on a phone. In view means
+  // half the card, or half the window if the card is too tall for that. Scrolled right out of view, it waits again.
   useEffect(() => {
-    const el = document.getElementById("try-owner");
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setOwnerSeen(e.isIntersecting), { threshold: 0.5 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+    const owner = document.getElementById("try-owner");
+    if (state.phase !== "sent" || !owner) return;
+    const look = () => {
+      const r = owner.getBoundingClientRect();
+      const seen = Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0);
+      if (seen <= 0) setRiding(false);
+      else if (seen >= Math.min(r.height, window.innerHeight) / 2) setRiding(true);
+    };
+    const ro = new ResizeObserver(look); // also looks once straight away
+    ro.observe(owner);
+    window.addEventListener("scroll", look, { passive: true });
+    window.addEventListener("resize", look);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("scroll", look);
+      window.removeEventListener("resize", look);
+      setRiding(false);
+    };
+  }, [state.phase]);
 
-  // the order lands once the owner's screen is in view: at once on desktop, on arrival on a phone
-  const travelling = state.phase === "sent" && ownerSeen;
+  const travelling = state.phase === "sent" && riding;
   useEffect(() => {
-    if (travelling && reduce) act({ type: "arrive" });
-  }, [travelling, reduce]);
+    if (travelling && still) act({ type: "arrive" });
+  }, [travelling, still]);
+
+  const send = () => {
+    sentAt.current = performance.now();
+    act({ type: "send" });
+  };
+  // "Try again" takes the order button's place, so the second half of a double click must not undo the order
+  const reset = () => {
+    if (performance.now() - sentAt.current > DOUBLE_CLICK) act({ type: "reset" });
+  };
 
   const chooseService = (id: string) => {
     window.dispatchEvent(new CustomEvent(SERVICE_EVENT, { detail: id }));
@@ -93,11 +116,11 @@ export default function TryIt() {
             <RibbonMark line="a" className="-left-2.5 sm:-left-4" />
             <div className="relative mt-20 grid gap-20 lg:grid-cols-2 lg:gap-24">
               <RibbonMark line="a" className="top-0 -left-2.5 sm:-left-4 lg:left-1/2" />
-              <RibbonMark line="a" className="bottom-0 -left-2.5 sm:-left-4 lg:left-1/2" />
-              <Website b={b} name={name} item={state.item} sent={state.phase !== "idle"} onItem={(index) => act({ type: "item", index })} onSend={() => act({ type: "send" })} onReset={() => act({ type: "reset" })} />
+              <RibbonMark line="a" id="try-order-rail" className="bottom-0 -left-2.5 sm:-left-4 lg:left-1/2" />
+              <Website b={b} name={name} item={state.item} sent={state.phase !== "idle"} onItem={(index) => act({ type: "item", index })} onSend={send} onReset={reset} />
               <Owner b={b} name={name} rows={rowsOf(state)} count={counterOf(state)} arrived={state.phase === "arrived"} question={state.question} onAsk={(index) => act({ type: "ask", index })} />
             </div>
-            {travelling && !reduce ? <OrderDot within={stages} stops={STOPS} onLanded={() => act({ type: "arrive" })} /> : null}
+            {travelling && !still ? <OrderDot within={stages} from="try-order-from" rail="try-order-rail" to="try-order-to" onLanded={() => act({ type: "arrive" })} /> : null}
           </div>
 
           <p role="status" className="sr-only">
