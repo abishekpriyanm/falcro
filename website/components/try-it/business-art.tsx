@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
   - Sign: live business front directly below the name field (<=150px tall at 375px, instant name updates)
   - Banner: 96-104px header band for the example website (no text)
   - Motif: compact 36px emblem for the social post and visiting card in Stage 1
+
+  All discrete windows, doors, lamps, pillars, and boxes stay inside the 320px-safe central band,
+  while continuous roofs, awnings, cornices, walls, and ground lines run edge-to-edge cleanly.
 */
 
 const INK = "#16181b";
@@ -29,20 +32,16 @@ function SignRoof({ id }: { id: BusinessId }) {
       {id === "shop" && (
         <g>
           <line x1="0" y1="6" x2="720" y2="6" stroke={INK} strokeWidth="2" />
-          {scallops.map((x, i) => {
-            const fill = i % 2 === 0 ? GOLD : CREAM;
-            return (
-              <g key={x}>
-                <path
-                  d={`M ${x} 6 L ${x + 40} 6 L ${x + 40} 29 A 20 12 0 0 1 ${x} 29 Z`}
-                  fill={fill}
-                  stroke={INK}
-                  strokeWidth="1.75"
-                  strokeLinejoin="round"
-                />
-              </g>
-            );
-          })}
+          {scallops.map((x, i) => (
+            <path
+              key={x}
+              d={`M ${x} 6 L ${x + 40} 6 L ${x + 40} 29 A 20 12 0 0 1 ${x} 29 Z`}
+              fill={i % 2 === 0 ? GOLD : CREAM}
+              stroke={INK}
+              strokeWidth="1.75"
+              strokeLinejoin="round"
+            />
+          ))}
         </g>
       )}
 
@@ -62,7 +61,7 @@ function SignRoof({ id }: { id: BusinessId }) {
         <g>
           <line x1="0" y1="8" x2="720" y2="8" stroke={INK} strokeWidth="2" />
           <path d="M 0 8 L 720 8 L 720 16 L 0 16 Z" fill={WASH} stroke={INK} strokeWidth="1.5" />
-          {[140, 265, 360, 455, 580].map((cx) => (
+          {[256, 360, 464].map((cx) => (
             <g key={cx}>
               <path d={`M ${cx - 12} 28 L ${cx + 12} 28 L ${cx + 22} 44 L ${cx - 22} 44 Z`} fill={WASH} opacity="0.85" />
               <line x1={cx} y1="16" x2={cx} y2="23" stroke={INK} strokeWidth="1.75" />
@@ -87,8 +86,8 @@ function SignRoof({ id }: { id: BusinessId }) {
 
       {id === "factory" && (
         <g>
-          <rect x="508" y="4" width="16" height="26" fill={CREAM} stroke={INK} strokeWidth="1.75" />
-          <rect x="506" y="4" width="20" height="5" fill={GOLD} stroke={INK} strokeWidth="1.5" />
+          <rect x="444" y="4" width="16" height="26" fill={CREAM} stroke={INK} strokeWidth="1.75" />
+          <rect x="442" y="4" width="20" height="5" fill={GOLD} stroke={INK} strokeWidth="1.5" />
           {sawtooths.map((x) => (
             <g key={x}>
               <path d={`M ${x} 36 L ${x + 88} 12 L ${x + 88} 36 Z`} fill={SURFACE} stroke={INK} strokeWidth="1.75" strokeLinejoin="round" />
@@ -113,31 +112,36 @@ function SignLower({ id }: { id: BusinessId }) {
 
       {id === "shop" && (
         <g>
-          {[68, 548].map((wx) => (
-            <g key={wx}>
-              <rect x={wx} y="4" width="104" height="23" rx="3" fill={CREAM} stroke={INK} strokeWidth="1.5" />
-              <rect x={wx + 12} y="14" width="16" height="13" fill={WASH} stroke={INK} strokeWidth="1.25" />
-              <rect x={wx + 34} y="11" width="18" height="16" fill={GOLD} stroke={INK} strokeWidth="1.25" />
-            </g>
-          ))}
-          <rect x="234" y="4" width="114" height="23" rx="3" fill={CREAM} stroke={INK} strokeWidth="1.75" />
-          <rect x="248" y="13" width="20" height="14" fill={GOLD} stroke={INK} strokeWidth="1.35" />
-          <line x1="258" y1="13" x2="258" y2="27" stroke={INK} strokeWidth="1.2" />
-          <rect x="276" y="10" width="22" height="17" fill={WASH} stroke={INK} strokeWidth="1.35" />
-          <rect x="306" y="15" width="18" height="12" fill={SURFACE} stroke={INK} strokeWidth="1.35" />
-          <rect x="366" y="2" width="52" height="31" fill={WASH} stroke={INK} strokeWidth="1.75" />
-          <rect x="373" y="7" width="38" height="14" fill={CREAM} stroke={INK} strokeWidth="1.25" />
-          <circle cx="408" cy="24" r="2.2" fill={GOLD} stroke={INK} strokeWidth="1" />
+          {/* Continuous shopfront wainscoting + symmetrical windows around a centered door */}
+          <rect x="0" y="21" width="720" height="12" fill={SURFACE} />
+          <line x1="0" y1="21" x2="720" y2="21" stroke={LINE_STRONG} strokeWidth="1.5" />
+          <rect x="224" y="4" width="92" height="23" rx="3" fill={CREAM} stroke={INK} strokeWidth="1.75" />
+          <rect x="236" y="13" width="18" height="14" fill={GOLD} stroke={INK} strokeWidth="1.35" />
+          <line x1="245" y1="13" x2="245" y2="27" stroke={INK} strokeWidth="1.2" />
+          <rect x="260" y="10" width="20" height="17" fill={WASH} stroke={INK} strokeWidth="1.35" />
+          <rect x="286" y="15" width="18" height="12" fill={SURFACE} stroke={INK} strokeWidth="1.35" />
+
+          <rect x="334" y="2" width="52" height="31" fill={WASH} stroke={INK} strokeWidth="1.75" />
+          <rect x="341" y="7" width="38" height="14" fill={CREAM} stroke={INK} strokeWidth="1.25" />
+          <circle cx="376" cy="24" r="2.2" fill={GOLD} stroke={INK} strokeWidth="1" />
+
+          <rect x="404" y="4" width="92" height="23" rx="3" fill={CREAM} stroke={INK} strokeWidth="1.75" />
+          <rect x="416" y="15" width="18" height="12" fill={SURFACE} stroke={INK} strokeWidth="1.35" />
+          <rect x="440" y="10" width="20" height="17" fill={WASH} stroke={INK} strokeWidth="1.35" />
+          <rect x="466" y="13" width="18" height="14" fill={GOLD} stroke={INK} strokeWidth="1.35" />
+          <line x1="475" y1="13" x2="475" y2="27" stroke={INK} strokeWidth="1.2" />
         </g>
       )}
 
       {id === "clinic" && (
         <g>
-          {[62, 546].map((wx) => (
+          {/* Continuous architectural band + centered clinic entrance, planters, and side windows */}
+          <line x1="0" y1="12" x2="720" y2="12" stroke={LINE_STRONG} strokeWidth="1.4" />
+          <line x1="0" y1="24" x2="720" y2="24" stroke={LINE_STRONG} strokeWidth="1.4" />
+          {[220, 456].map((wx) => (
             <g key={wx}>
-              <rect x={wx} y="5" width="112" height="20" rx="2" fill={CREAM} stroke={INK} strokeWidth="1.5" />
-              <line x1={wx + 37} y1="5" x2={wx + 37} y2="25" stroke={LINE_STRONG} strokeWidth="1.25" />
-              <line x1={wx + 75} y1="5" x2={wx + 75} y2="25" stroke={LINE_STRONG} strokeWidth="1.25" />
+              <rect x={wx} y="6" width="44" height="19" rx="2" fill={CREAM} stroke={INK} strokeWidth="1.5" />
+              <line x1={wx + 22} y1="6" x2={wx + 22} y2="25" stroke={LINE_STRONG} strokeWidth="1.25" />
             </g>
           ))}
           <rect x="314" y="2" width="92" height="28" fill={CREAM} stroke={INK} strokeWidth="1.75" />
@@ -146,10 +150,10 @@ function SignLower({ id }: { id: BusinessId }) {
           <line x1="354" y1="14" x2="354" y2="22" stroke={GOLD} strokeWidth="2" strokeLinecap="round" />
           <line x1="366" y1="14" x2="366" y2="22" stroke={GOLD} strokeWidth="2" strokeLinecap="round" />
           <rect x="298" y="30" width="124" height="3" fill={SURFACE} stroke={INK} strokeWidth="1.25" />
-          {[278, 442].map((px) => (
+          {[282, 438].map((px) => (
             <g key={px}>
-              <rect x={px - 9} y="22" width="18" height="11" fill={GOLD} stroke={INK} strokeWidth="1.35" />
-              <circle cx={px} cy="16" r="7" fill={WASH} stroke={INK} strokeWidth="1.35" />
+              <rect x={px - 8} y="22" width="16" height="11" fill={GOLD} stroke={INK} strokeWidth="1.35" />
+              <circle cx={px} cy="16" r="6.5" fill={WASH} stroke={INK} strokeWidth="1.35" />
             </g>
           ))}
         </g>
@@ -157,7 +161,10 @@ function SignLower({ id }: { id: BusinessId }) {
 
       {id === "restaurant" && (
         <g>
-          {[90, 224, 412, 546].map((ax) => (
+          {/* Continuous dado wainscoting + symmetric arched dining windows around centered door */}
+          <rect x="0" y="22" width="720" height="11" fill={SURFACE} />
+          <line x1="0" y1="22" x2="720" y2="22" stroke={LINE_STRONG} strokeWidth="1.5" />
+          {[224, 412].map((ax) => (
             <g key={ax}>
               <path d={`M ${ax} 27 L ${ax} 14 A 42 12 0 0 1 ${ax + 84} 14 L ${ax + 84} 27 Z`} fill={WASH} stroke={INK} strokeWidth="1.6" />
               <line x1={ax + 42} y1="4" x2={ax + 42} y2="27" stroke={INK} strokeWidth="1.2" />
@@ -175,9 +182,12 @@ function SignLower({ id }: { id: BusinessId }) {
 
       {id === "school" && (
         <g>
+          {/* Continuous boundary wall extending outward + centered gate pillars and bars */}
           <rect x="0" y="14" width="240" height="19" fill={SURFACE} stroke={INK} strokeWidth="1.5" />
           <rect x="480" y="14" width="240" height="19" fill={SURFACE} stroke={INK} strokeWidth="1.5" />
-          {[112, 240, 464, 592].map((px) => (
+          <line x1="0" y1="19" x2="240" y2="19" stroke={LINE_STRONG} strokeWidth="1.3" />
+          <line x1="480" y1="19" x2="720" y2="19" stroke={LINE_STRONG} strokeWidth="1.3" />
+          {[240, 464].map((px) => (
             <g key={px}>
               <rect x={px} y="6" width="16" height="27" fill={CREAM} stroke={INK} strokeWidth="1.6" />
               <rect x={px - 2} y="3" width="20" height="4" fill={GOLD} stroke={INK} strokeWidth="1.4" />
@@ -194,17 +204,20 @@ function SignLower({ id }: { id: BusinessId }) {
 
       {id === "factory" && (
         <g>
-          {[76, 198, 452, 566].map((wx) => (
+          {/* Continuous industrial cladding lines + safe-zone grid windows and centered shutter */}
+          <line x1="0" y1="12" x2="720" y2="12" stroke={LINE_STRONG} strokeWidth="1.3" />
+          <line x1="0" y1="23" x2="720" y2="23" stroke={LINE_STRONG} strokeWidth="1.3" />
+          {[222, 434].map((wx) => (
             <g key={wx}>
-              <rect x={wx} y="4" width="70" height="22" fill={CREAM} stroke={INK} strokeWidth="1.5" />
-              <line x1={wx + 23} y1="4" x2={wx + 23} y2="26" stroke={INK} strokeWidth="1.2" />
-              <line x1={wx + 47} y1="4" x2={wx + 47} y2="26" stroke={INK} strokeWidth="1.2" />
-              <line x1={wx} y1="15" x2={wx + 70} y2="15" stroke={INK} strokeWidth="1.2" />
+              <rect x={wx} y="4" width="64" height="22" fill={CREAM} stroke={INK} strokeWidth="1.5" />
+              <line x1={wx + 21} y1="4" x2={wx + 21} y2="26" stroke={INK} strokeWidth="1.2" />
+              <line x1={wx + 43} y1="4" x2={wx + 43} y2="26" stroke={INK} strokeWidth="1.2" />
+              <line x1={wx} y1="15" x2={wx + 64} y2="15" stroke={INK} strokeWidth="1.2" />
             </g>
           ))}
-          <rect x="292" y="2" width="136" height="31" fill={SURFACE} stroke={INK} strokeWidth="1.75" />
+          <rect x="302" y="2" width="116" height="31" fill={SURFACE} stroke={INK} strokeWidth="1.75" />
           {[9, 15, 21, 27].map((ry) => (
-            <line key={ry} x1="292" y1={ry} x2="428" y2={ry} stroke={INK} strokeWidth="1.2" />
+            <line key={ry} x1="302" y1={ry} x2="418" y2={ry} stroke={INK} strokeWidth="1.2" />
           ))}
           <rect x="348" y="27" width="24" height="3" fill={GOLD} />
         </g>
@@ -282,22 +295,25 @@ export function Banner({ id }: { id: BusinessId }) {
 
         {id === "shop" && (
           <g>
-            {/* Shop awning across the top + display shelf and wrapped parcels below */}
+            {/* Continuous awning & dado wainscot; symmetrical shop windows and doorway inside 320px-safe core */}
             <rect x="0" y="0" width="640" height="99" fill={WASH} opacity="0.35" />
-            <rect x="44" y="42" width="166" height="57" fill={CREAM} stroke={INK} strokeWidth="1.75" />
-            <rect x="234" y="42" width="172" height="57" fill={CREAM} stroke={INK} strokeWidth="1.75" />
-            <rect x="430" y="42" width="166" height="57" fill={CREAM} stroke={INK} strokeWidth="1.75" />
-            <rect x="66" y="66" width="30" height="24" fill={GOLD} stroke={INK} strokeWidth="1.5" />
-            <line x1="81" y1="66" x2="81" y2="90" stroke={INK} strokeWidth="1.3" />
-            <rect x="108" y="58" width="34" height="32" fill={WASH} stroke={INK} strokeWidth="1.5" />
-            <rect x="152" y="70" width="24" height="20" fill={SURFACE} stroke={INK} strokeWidth="1.5" />
-            <rect x="260" y="60" width="42" height="30" fill={WASH} stroke={INK} strokeWidth="1.5" />
-            <line x1="281" y1="60" x2="281" y2="90" stroke={GOLD} strokeWidth="2" />
-            <rect x="314" y="52" width="34" height="38" fill={GOLD} stroke={INK} strokeWidth="1.5" />
-            <rect x="358" y="66" width="26" height="24" fill={SURFACE} stroke={INK} strokeWidth="1.5" />
-            <rect x="456" y="64" width="32" height="26" fill={GOLD} stroke={INK} strokeWidth="1.5" />
-            <rect x="500" y="56" width="36" height="34" fill={WASH} stroke={INK} strokeWidth="1.5" />
-            <rect x="546" y="68" width="26" height="22" fill={SURFACE} stroke={INK} strokeWidth="1.5" />
+            <rect x="0" y="74" width="640" height="25" fill={SURFACE} />
+            <line x1="0" y1="74" x2="640" y2="74" stroke={LINE_STRONG} strokeWidth="1.5" />
+
+            <rect x="214" y="42" width="70" height="48" fill={CREAM} stroke={INK} strokeWidth="1.75" />
+            <rect x="222" y="64" width="20" height="26" fill={GOLD} stroke={INK} strokeWidth="1.4" />
+            <line x1="232" y1="64" x2="232" y2="90" stroke={INK} strokeWidth="1.2" />
+            <rect x="248" y="56" width="26" height="34" fill={WASH} stroke={INK} strokeWidth="1.4" />
+
+            <rect x="294" y="42" width="52" height="57" fill={WASH} stroke={INK} strokeWidth="1.75" />
+            <rect x="302" y="50" width="36" height="22" fill={CREAM} stroke={INK} strokeWidth="1.3" />
+            <circle cx="337" cy="80" r="2.4" fill={GOLD} stroke={INK} strokeWidth="1" />
+
+            <rect x="356" y="42" width="70" height="48" fill={CREAM} stroke={INK} strokeWidth="1.75" />
+            <rect x="366" y="56" width="26" height="34" fill={WASH} stroke={INK} strokeWidth="1.4" />
+            <rect x="398" y="64" width="20" height="26" fill={GOLD} stroke={INK} strokeWidth="1.4" />
+            <line x1="408" y1="64" x2="408" y2="90" stroke={INK} strokeWidth="1.2" />
+
             <line x1="0" y1="6" x2="640" y2="6" stroke={INK} strokeWidth="2" />
             {scallops.map((x, i) => (
               <path
@@ -314,20 +330,23 @@ export function Banner({ id }: { id: BusinessId }) {
 
         {id === "clinic" && (
           <g>
-            {/* Calm clinic facade with central medical emblem and clean window bays */}
+            {/* Continuous cornice & calm horizontal facade lines; doors and windows inside 320px-safe core */}
             <rect x="0" y="28" width="640" height="71" fill={CREAM} />
             <line x1="0" y1="28" x2="640" y2="28" stroke={INK} strokeWidth="1.75" />
             <line x1="0" y1="35" x2="640" y2="35" stroke={LINE_STRONG} strokeWidth="1.5" />
-            {[40, 128, 432, 520].map((wx) => (
+            <line x1="0" y1="74" x2="640" y2="74" stroke={LINE_STRONG} strokeWidth="1.25" />
+
+            {[214, 378].map((wx) => (
               <g key={wx}>
-                <rect x={wx} y="48" width="76" height="38" rx="3" fill={WASH} stroke={INK} strokeWidth="1.6" />
-                <line x1={wx + 38} y1="48" x2={wx + 38} y2="86" stroke={INK} strokeWidth="1.25" />
+                <rect x={wx} y="48" width="48" height="36" rx="3" fill={WASH} stroke={INK} strokeWidth="1.6" />
+                <line x1={wx + 24} y1="48" x2={wx + 24} y2="84" stroke={INK} strokeWidth="1.25" />
               </g>
             ))}
+
             <path d="M 224 28 L 246 12 L 394 12 L 416 28 Z" fill={SURFACE} stroke={INK} strokeWidth="1.75" strokeLinejoin="round" />
-            <rect x="262" y="42" width="116" height="57" fill={SURFACE} stroke={INK} strokeWidth="1.75" />
-            <rect x="272" y="50" width="44" height="44" fill={CREAM} stroke={INK} strokeWidth="1.35" />
-            <rect x="324" y="50" width="44" height="44" fill={CREAM} stroke={INK} strokeWidth="1.35" />
+            <rect x="274" y="42" width="92" height="57" fill={SURFACE} stroke={INK} strokeWidth="1.75" />
+            <rect x="282" y="50" width="35" height="44" fill={CREAM} stroke={INK} strokeWidth="1.35" />
+            <rect x="323" y="50" width="35" height="44" fill={CREAM} stroke={INK} strokeWidth="1.35" />
             <circle cx="320" cy="24" r="18" fill={CREAM} stroke={INK} strokeWidth="1.75" />
             <circle cx="320" cy="24" r="14" fill={WASH} />
             <path d="M 316.5 15 h 7 v 5.5 h 5.5 v 7 h -5.5 v 5.5 h -7 v -5.5 h -5.5 v -7 h 5.5 z" fill={GOLD} stroke={INK} strokeWidth="1.35" strokeLinejoin="round" />
@@ -336,22 +355,26 @@ export function Banner({ id }: { id: BusinessId }) {
 
         {id === "restaurant" && (
           <g>
-            {/* Hanging brass lamps and warm arched dining windows */}
+            {/* Continuous ceiling trim & dado rail; lamps and arched dining windows inside 320px-safe core */}
             <rect x="0" y="0" width="640" height="99" fill={SURFACE} opacity="0.6" />
-            {[116, 254, 386, 524].map((ax) => (
+            <rect x="0" y="76" width="640" height="23" fill={WASH} opacity="0.55" />
+            <line x1="0" y1="76" x2="640" y2="76" stroke={LINE_STRONG} strokeWidth="1.5" />
+
+            {[256, 384].map((ax) => (
               <g key={ax}>
-                <path d={`M ${ax - 44} 99 L ${ax - 44} 64 A 44 20 0 0 1 ${ax + 44} 64 L ${ax + 44} 99 Z`} fill={CREAM} stroke={INK} strokeWidth="1.75" />
-                <line x1={ax} y1="44" x2={ax} y2="99" stroke={LINE_STRONG} strokeWidth="1.3" />
+                <path d={`M ${ax - 44} 99 L ${ax - 44} 64 A 44 19 0 0 1 ${ax + 44} 64 L ${ax + 44} 99 Z`} fill={CREAM} stroke={INK} strokeWidth="1.75" />
+                <line x1={ax} y1="45" x2={ax} y2="99" stroke={LINE_STRONG} strokeWidth="1.3" />
                 <path d={`M ${ax - 24} 92 L ${ax + 24} 92`} stroke={INK} strokeWidth="1.6" strokeLinecap="round" />
                 <path d={`M ${ax - 12} 92 C ${ax - 12} 80, ${ax + 12} 80, ${ax + 12} 92 Z`} fill={WASH} stroke={INK} strokeWidth="1.35" />
               </g>
             ))}
-            {[180, 320, 460].map((cx) => (
+
+            {[246, 320, 394].map((cx) => (
               <g key={cx}>
-                <path d={`M ${cx - 18} 34 L ${cx + 18} 34 L ${cx + 38} 99 L ${cx - 38} 99 Z`} fill={WASH} opacity="0.65" />
+                <path d={`M ${cx - 16} 34 L ${cx + 16} 34 L ${cx + 32} 99 L ${cx - 32} 99 Z`} fill={WASH} opacity="0.65" />
                 <line x1={cx} y1="0" x2={cx} y2="24" stroke={INK} strokeWidth="1.8" />
-                <path d={`M ${cx - 20} 36 A 20 14 0 0 1 ${cx + 20} 36 Z`} fill={GOLD} stroke={INK} strokeWidth="1.75" strokeLinejoin="round" />
-                <circle cx={cx} cy="38" r="3.5" fill={CREAM} stroke={INK} strokeWidth="1.25" />
+                <path d={`M ${cx - 18} 36 A 18 13 0 0 1 ${cx + 18} 36 Z`} fill={GOLD} stroke={INK} strokeWidth="1.75" strokeLinejoin="round" />
+                <circle cx={cx} cy="38" r="3.2" fill={CREAM} stroke={INK} strokeWidth="1.25" />
               </g>
             ))}
           </g>
@@ -359,15 +382,17 @@ export function Banner({ id }: { id: BusinessId }) {
 
         {id === "school" && (
           <g>
-            {/* Bell tower and arched classroom wings */}
+            {/* Continuous campus facade & plinth; bell tower, entrance, and classroom arches inside 320px-safe core */}
             <path d="M 0 54 L 252 54 L 252 38 L 320 12 L 388 38 L 388 54 L 640 54 L 640 99 L 0 99 Z" fill={CREAM} stroke={INK} strokeWidth="1.75" strokeLinejoin="round" />
+            <line x1="0" y1="74" x2="292" y2="74" stroke={LINE_STRONG} strokeWidth="1.3" />
+            <line x1="348" y1="74" x2="640" y2="74" stroke={LINE_STRONG} strokeWidth="1.3" />
             <line x1="320" y1="3" x2="320" y2="12" stroke={INK} strokeWidth="1.75" />
             <path d="M 320 4 L 334 7.5 L 320 11 Z" fill={GOLD} stroke={INK} strokeWidth="1.25" strokeLinejoin="round" />
             <path d="M 272 34 L 320 14 L 368 34 Z" fill={GOLD} stroke={INK} strokeWidth="1.75" strokeLinejoin="round" />
             <path d="M 304 60 L 304 46 A 16 12 0 0 1 336 46 L 336 60 Z" fill={WASH} stroke={INK} strokeWidth="1.5" />
             <path d="M 312 54 C 312 44, 328 44, 328 54 L 330 57 L 310 57 Z" fill={GOLD} stroke={INK} strokeWidth="1.3" />
-            {[56, 134, 466, 544].map((wx) => (
-              <path key={wx} d={`M ${wx} 92 L ${wx} 70 A 20 10 0 0 1 ${wx + 40} 70 L ${wx + 40} 92 Z`} fill={WASH} stroke={INK} strokeWidth="1.6" />
+            {[212, 384].map((wx) => (
+              <path key={wx} d={`M ${wx} 92 L ${wx} 70 A 22 10 0 0 1 ${wx + 44} 70 L ${wx + 44} 92 Z`} fill={WASH} stroke={INK} strokeWidth="1.6" />
             ))}
             <rect x="292" y="68" width="56" height="31" fill={SURFACE} stroke={INK} strokeWidth="1.75" />
             <line x1="320" y1="68" x2="320" y2="99" stroke={INK} strokeWidth="1.4" />
@@ -376,9 +401,9 @@ export function Banner({ id }: { id: BusinessId }) {
 
         {id === "factory" && (
           <g>
-            {/* Saw-tooth bays, chimney stack, grid windows and stacked boxes */}
-            <rect x="520" y="6" width="18" height="32" fill={CREAM} stroke={INK} strokeWidth="1.75" />
-            <rect x="518" y="6" width="22" height="6" fill={GOLD} stroke={INK} strokeWidth="1.5" />
+            {/* Continuous saw-tooth bays & cladding lines; chimney, grid windows, and loading bay inside 320px-safe core */}
+            <rect x="406" y="6" width="16" height="32" fill={CREAM} stroke={INK} strokeWidth="1.75" />
+            <rect x="404" y="6" width="20" height="6" fill={GOLD} stroke={INK} strokeWidth="1.5" />
             {sawtooths.map((x) => (
               <g key={x}>
                 <path d={`M ${x} 46 L ${x + 92} 14 L ${x + 92} 46 Z`} fill={SURFACE} stroke={INK} strokeWidth="1.75" strokeLinejoin="round" />
@@ -388,21 +413,21 @@ export function Banner({ id }: { id: BusinessId }) {
               </g>
             ))}
             <rect x="0" y="46" width="640" height="53" fill={CREAM} stroke={INK} strokeWidth="1.75" />
-            {[46, 152, 412, 518].map((wx) => (
+            <line x1="0" y1="72" x2="640" y2="72" stroke={LINE_STRONG} strokeWidth="1.25" />
+            {[208, 384].map((wx) => (
               <g key={wx}>
-                <rect x={wx} y="56" width="76" height="32" fill={WASH} stroke={INK} strokeWidth="1.5" />
-                <line x1={wx + 25} y1="56" x2={wx + 25} y2="88" stroke={INK} strokeWidth="1.2" />
-                <line x1={wx + 51} y1="56" x2={wx + 51} y2="88" stroke={INK} strokeWidth="1.2" />
-                <line x1={wx} y1="72" x2={wx + 76} y2="72" stroke={INK} strokeWidth="1.2" />
+                <rect x={wx} y="56" width="48" height="30" fill={WASH} stroke={INK} strokeWidth="1.5" />
+                <line x1={wx + 24} y1="56" x2={wx + 24} y2="86" stroke={INK} strokeWidth="1.2" />
+                <line x1={wx} y1="71" x2={wx + 48} y2="71" stroke={INK} strokeWidth="1.2" />
               </g>
             ))}
-            <rect x="256" y="54" width="128" height="45" fill={SURFACE} stroke={INK} strokeWidth="1.75" />
+            <rect x="270" y="54" width="100" height="45" fill={SURFACE} stroke={INK} strokeWidth="1.75" />
             {[64, 73, 82, 91].map((ry) => (
-              <line key={ry} x1="256" y1={ry} x2="384" y2={ry} stroke={INK} strokeWidth="1.2" />
+              <line key={ry} x1="270" y1={ry} x2="370" y2={ry} stroke={INK} strokeWidth="1.2" />
             ))}
-            <rect x="272" y="75" width="24" height="24" fill={GOLD} stroke={INK} strokeWidth="1.5" />
-            <rect x="300" y="79" width="22" height="20" fill={CREAM} stroke={INK} strokeWidth="1.5" />
-            <rect x="284" y="57" width="20" height="18" fill={WASH} stroke={INK} strokeWidth="1.4" />
+            <rect x="282" y="75" width="22" height="24" fill={GOLD} stroke={INK} strokeWidth="1.5" />
+            <rect x="308" y="79" width="20" height="20" fill={CREAM} stroke={INK} strokeWidth="1.5" />
+            <rect x="293" y="57" width="18" height="18" fill={WASH} stroke={INK} strokeWidth="1.4" />
           </g>
         )}
       </svg>
