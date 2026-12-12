@@ -172,7 +172,7 @@ export default function Website({
                   ref={confirmRef}
                   id="try-order-from"
                   tabIndex={-1}
-                  className="flex min-h-[58px] flex-wrap items-center justify-between gap-2.5 rounded-inner border border-champagne bg-champagne-wash px-4 py-1.5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  className="flex min-h-[58px] flex-wrap items-center justify-between gap-2.5 rounded-inner border border-champagne bg-champagne-wash px-4 py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   <span className="inline-flex items-center gap-2 text-[14.5px] font-medium text-ink">
                     <span
