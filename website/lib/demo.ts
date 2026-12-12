@@ -24,13 +24,13 @@ export type Business = {
 // People order from a shop, but book a visit at a clinic or a school.
 const ordering: Business["words"] = {
   website: "They open your website and order in one tap.",
-  owner: "The order is already on your screen.",
+  owner: "Every order reaches your screen at once.",
   waiting: "Send an order in step 2 and watch it arrive here.",
   caption: "Example website. No real order is placed.",
 };
 const booking: Business["words"] = {
   website: "They open your website and book in one tap.",
-  owner: "The booking is already on your screen.",
+  owner: "Every booking reaches your screen at once.",
   waiting: "Book in step 2 and watch it arrive here.",
   caption: "Example website. No real booking is made.",
 };
@@ -42,10 +42,10 @@ export const businesses: Business[] = [
     id: "shop",
     label: "Shop",
     exampleName: "Sunrise Stores",
-    search: "gift shop near me",
-    kind: "Gift shop · Open now",
-    tagline: "Gifts packed the same day",
-    post: "New this week: festival hampers",
+    search: "shops near me",
+    kind: "Shop · Open now",
+    tagline: "Order online, collect today",
+    post: "New arrivals this week",
     items: [
       { name: "Gift box", price: "₹650" },
       { name: "Festival hamper", price: "₹1,200" },
@@ -59,7 +59,7 @@ export const businesses: Business[] = [
       { who: "Karthik", what: "Gift box", state: "Packing" },
       { who: "Meena", what: "Greeting card set", state: "Paid" },
     ],
-    counter: { label: "Items ready to pack", start: 12 },
+    counter: { label: "Items in stock", start: 12 },
     questions: [
       { q: "Are you open on Sunday?", a: "Yes, from 10 am to 8 pm. Would you like to place an order for pickup?" },
       { q: "Do you deliver?", a: "Yes, within the city. Share your area and I will check the delivery day." },
@@ -146,10 +146,10 @@ export const businesses: Business[] = [
     id: "factory",
     label: "Factory",
     exampleName: "Sunrise Works",
-    search: "packaging supplier near me",
-    kind: "Packaging supplier · Open now",
-    tagline: "Boxes made to your size",
-    post: "Now making printed cartons",
+    search: "manufacturers near me",
+    kind: "Factory · Taking orders",
+    tagline: "Made to your order",
+    post: "Now taking new orders",
     items: [{ name: "500 boxes" }, { name: "1,000 boxes" }, { name: "Custom size" }],
     action: "Request order",
     sentLine: "Request sent.",

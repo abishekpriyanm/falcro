@@ -72,18 +72,20 @@ test("every type has its own words: people order, or book a visit", () => {
       book
         ? {
             website: "They open your website and book in one tap.",
-            owner: "The booking is already on your screen.",
+            owner: "Every booking reaches your screen at once.",
             waiting: "Book in step 2 and watch it arrive here.",
             caption: "Example website. No real booking is made.",
           }
         : {
             website: "They open your website and order in one tap.",
-            owner: "The order is already on your screen.",
+            owner: "Every order reaches your screen at once.",
             waiting: "Send an order in step 2 and watch it arrive here.",
             caption: "Example website. No real order is placed.",
           },
       b.id,
     );
+    // the lines beside the visitor's own name must suit any business of that type
+    assert.doesNotMatch([b.search, b.kind, b.tagline, b.post, b.counter.label].join(), /gift|box|carton|packag/i, b.id);
     // nothing a clinic or a school shows may speak of orders
     if (book) assert.doesNotMatch(JSON.stringify(b), /\border/i, b.id);
   }
