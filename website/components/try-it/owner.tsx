@@ -39,7 +39,7 @@ export default function Owner({
         <span className="eyebrow !text-[13px]">Run the business</span>
       </div>
       <h3 className="mt-3 text-[clamp(1.3rem,2vw,1.65rem)] leading-[1.2] text-ink">
-        The order is already on your screen.
+        {b.words.owner}
       </h3>
 
       <figure className="mt-5 flex min-w-0 flex-1 flex-col justify-between">
@@ -111,7 +111,7 @@ export default function Owner({
                   key={`${b.id}-waiting`}
                   className="flex min-h-[54px] min-w-0 items-center justify-center bg-surface/55 px-3.5 py-2.5 text-center text-[13.5px] leading-snug text-ink-soft"
                 >
-                  Send an order in step 2 and watch it arrive here.
+                  {b.words.waiting}
                 </li>
               ) : null}
             </ul>

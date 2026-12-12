@@ -64,7 +64,7 @@ export default function Website({
         <span className="eyebrow !text-[13px]">Win the customer</span>
       </div>
       <h3 className="mt-3 text-[clamp(1.3rem,2vw,1.65rem)] leading-[1.2] text-ink">
-        They open your website and order in one tap.
+        {b.words.website}
       </h3>
 
       <figure className="mt-5 flex min-w-0 flex-1 flex-col justify-between">
@@ -207,7 +207,7 @@ export default function Website({
           </div>
         </div>
 
-        <figcaption className="mt-4 text-[13.5px] text-slate">Example website. No real order is placed.</figcaption>
+        <figcaption className="mt-4 text-[13.5px] text-slate">{b.words.caption}</figcaption>
       </figure>
     </article>
   );

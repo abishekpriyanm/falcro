@@ -63,6 +63,32 @@ test("every type has a complete example", () => {
   }
 });
 
+test("every type has its own words: people order, or book a visit", () => {
+  const books = ["clinic", "school"];
+  for (const b of businesses) {
+    const book = books.includes(b.id);
+    assert.deepEqual(
+      b.words,
+      book
+        ? {
+            website: "They open your website and book in one tap.",
+            owner: "The booking is already on your screen.",
+            waiting: "Book in step 2 and watch it arrive here.",
+            caption: "Example website. No real booking is made.",
+          }
+        : {
+            website: "They open your website and order in one tap.",
+            owner: "The order is already on your screen.",
+            waiting: "Send an order in step 2 and watch it arrive here.",
+            caption: "Example website. No real order is placed.",
+          },
+      b.id,
+    );
+    // nothing a clinic or a school shows may speak of orders
+    if (book) assert.doesNotMatch(JSON.stringify(b), /\border/i, b.id);
+  }
+});
+
 test("initials work for one word, many words and Tamil", () => {
   assert.equal(initials("Anbu"), "A");
   assert.equal(initials("sunrise stores and sons"), "SS");

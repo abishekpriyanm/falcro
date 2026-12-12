@@ -18,6 +18,21 @@ export type Business = {
   rows: Row[];
   counter: { label: string; start: number };
   questions: { q: string; a: string }[];
+  words: { website: string; owner: string; waiting: string; caption: string }; // stage 2 heading, stage 3 heading, the line before an order, stage 2 caption
+};
+
+// People order from a shop, but book a visit at a clinic or a school.
+const ordering: Business["words"] = {
+  website: "They open your website and order in one tap.",
+  owner: "The order is already on your screen.",
+  waiting: "Send an order in step 2 and watch it arrive here.",
+  caption: "Example website. No real order is placed.",
+};
+const booking: Business["words"] = {
+  website: "They open your website and book in one tap.",
+  owner: "The booking is already on your screen.",
+  waiting: "Book in step 2 and watch it arrive here.",
+  caption: "Example website. No real booking is made.",
 };
 
 export const NAME_MAX = 32;
@@ -49,6 +64,7 @@ export const businesses: Business[] = [
       { q: "Are you open on Sunday?", a: "Yes, from 10 am to 8 pm. Would you like to place an order for pickup?" },
       { q: "Do you deliver?", a: "Yes, within the city. Share your area and I will check the delivery day." },
     ],
+    words: ordering,
   },
   {
     id: "clinic",
@@ -72,6 +88,7 @@ export const businesses: Business[] = [
       { q: "What time do you open?", a: "We open at 9 am, Monday to Saturday. Would you like to book a visit?" },
       { q: "Can I change my booking?", a: "Yes. Tell me the day that suits you and I will show the open times." },
     ],
+    words: booking,
   },
   {
     id: "restaurant",
@@ -99,6 +116,7 @@ export const businesses: Business[] = [
       { q: "Do you have a table for six?", a: "Yes, at 8 pm or 9 pm tonight. Which one should I hold for you?" },
       { q: "How late do you deliver?", a: "We take delivery orders until 10:30 pm every day." },
     ],
+    words: ordering,
   },
   {
     id: "school",
@@ -122,6 +140,7 @@ export const businesses: Business[] = [
       { q: "When do admissions close?", a: "Forms are open until the end of the month. Shall I book a campus visit for you?" },
       { q: "Is there a school bus?", a: "Yes. Share your area and I will check the nearest stop." },
     ],
+    words: booking,
   },
   {
     id: "factory",
@@ -145,6 +164,7 @@ export const businesses: Business[] = [
       { q: "What is the smallest order?", a: "500 boxes for standard sizes. Tell me the size you need and I will start a quote." },
       { q: "Where is my order?", a: "Share your order number and I will show you its stage." },
     ],
+    words: ordering,
   },
 ];
 
