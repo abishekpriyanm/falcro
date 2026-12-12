@@ -185,7 +185,8 @@ All in `website/`.
 | `lib/ribbon-path.ts` | Turns a list of points into the ribbon's line. Plain function. (`lib/ribbon.ts` belongs to the hero ring and is not touched.) |
 | `components/try-it.tsx` | The section: controls, stages and ending. Holds the demo state. |
 | `components/try-it/found.tsx`, `website.tsx`, `owner.tsx` | One stage each. They receive values and report taps; they hold no state of their own. |
-| `components/ribbon-line.tsx` | Finds the marked points, draws the line and runs the dot. |
+| `components/ribbon-line.tsx` | Finds the marked points and draws the line. |
+| `components/try-it/order-dot.tsx` | Moves the order from the customer's side to the owner's. |
 | `components/services.tsx` | What we build, and the menu's "open this service" event now handled by `journey.tsx`. |
 | `components/faq.tsx` | Questions. |
 | `components/quote-form.tsx` | New fields. Its existing "service chosen" event also carries an optional business name. |
@@ -218,3 +219,4 @@ Work section, testimonials, founders, prices, visitor tracking, WhatsApp contact
 
 1. A Web3Forms key, so the form sends without opening a mail app.
 2. Confirmation of who owns the code and domain, to add that question.
+3. The website's domain. Link previews point to a local address until it is set.
