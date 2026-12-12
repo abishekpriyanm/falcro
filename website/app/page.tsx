@@ -12,6 +12,8 @@ import QuoteForm from "@/components/quote-form";
 import HeroRibbon from "@/components/hero-ribbon";
 import Magnet from "@/components/magnet";
 import BorderBeam from "@/components/border-beam";
+import RibbonLine from "@/components/ribbon-line";
+import TryIt from "@/components/try-it";
 import { Reveal } from "@/components/reveal";
 import { Button } from "@/components/ui/button";
 
@@ -136,6 +138,10 @@ export default function Home() {
             ))}
           </ul>
         </Container>
+
+        <RibbonLine>
+          <TryIt />
+        </RibbonLine>
 
         {/* WHAT WE DO, as one story: a customer finds a bakery, trusts it, gets in touch, orders, and the owner runs it.
             Each service is a chapter at the moment it helps. */}
