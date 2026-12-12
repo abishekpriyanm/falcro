@@ -1,5 +1,6 @@
 import { Globe, MapPin, Navigation, Phone, Search } from "lucide-react";
 import { initials, type Business } from "@/lib/demo";
+import { Motif } from "./business-art";
 
 /*
   Stage 1 ("Get found"): a phone-style local search result beside a matching visiting card and social post.
@@ -73,7 +74,10 @@ export default function Found({ b, name }: { b: Business; name: string }) {
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-champagne font-display text-[14px] font-bold tracking-tight text-ink">
                   {monogram}
                 </span>
-                <span className="font-mono text-[13px] tracking-[0.06em] text-[#e6dac4] uppercase">Visiting card</span>
+                <div className="flex items-center gap-2">
+                  <Motif id={b.id} dark />
+                  <span className="font-mono text-[13px] tracking-[0.06em] text-[#e6dac4] uppercase">Visiting card</span>
+                </div>
               </div>
               <div className="relative mt-6 min-w-0">
                 <p className="font-display text-[17px] leading-snug font-bold [overflow-wrap:anywhere] text-[#f7f1e6]">{name}</p>
@@ -92,8 +96,11 @@ export default function Found({ b, name }: { b: Business; name: string }) {
                 </div>
               </div>
 
-              <div className="mt-3 min-w-0 rounded-[8px] border border-champagne/35 bg-champagne-wash px-3.5 py-3">
-                <p className="font-display text-[15px] leading-snug font-bold text-ink">{b.post}</p>
+              <div className="mt-3 flex min-w-0 items-center gap-3 rounded-[8px] border border-champagne/35 bg-champagne-wash px-3.5 py-3">
+                <span className="grid size-11 shrink-0 place-items-center rounded-[6px] border border-line-strong bg-raised">
+                  <Motif id={b.id} />
+                </span>
+                <p className="min-w-0 flex-1 font-display text-[15px] leading-snug font-bold text-ink">{b.post}</p>
               </div>
 
               <div className="mt-3 flex items-center gap-2 pt-0.5">

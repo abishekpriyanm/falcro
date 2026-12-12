@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 import type { Business, Row } from "@/lib/demo";
 import { useStill } from "@/lib/use-still";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /*
   Stage 3 ("Run the business"): the owner's list, live counter, and prepared example answers.
-  #try-owner marks the card for scroll/visibility; #try-order-to marks the heading where the order dot lands.
+  #try-owner marks the card for scroll/visibility; #try-owner-list marks the list; #try-order-to marks the heading where the order dot lands.
 */
 export default function Owner({
   b,
@@ -49,25 +49,47 @@ export default function Owner({
             <p className="font-display text-[14px] font-bold [overflow-wrap:anywhere] text-ink-soft">{name}</p>
             <div
               className={cn(
-                "flex items-center justify-between gap-3 rounded-inner border px-3.5 py-2.5 transition-colors duration-300",
+                "relative flex items-center justify-between gap-3 overflow-hidden rounded-inner border px-3.5 py-2.5 transition-colors duration-300",
                 arrived ? "border-champagne bg-champagne-wash" : "border-line bg-raised",
               )}
             >
-              <span className="text-[13.5px] text-ink-soft">{b.counter.label}</span>
-              <span className="font-display text-[1.25rem] leading-none font-bold text-ink tabular">{count}</span>
+              {arrived && !reduce ? (
+                <motion.span
+                  aria-hidden="true"
+                  initial={{ opacity: 0.9 }}
+                  animate={{ opacity: 0 }}
+                  transition={{ duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
+                  className="pointer-events-none absolute inset-0 bg-champagne/30 ring-1 ring-inset ring-champagne"
+                />
+              ) : null}
+              <span className="relative text-[13.5px] text-ink-soft">{b.counter.label}</span>
+              <span className="relative inline-flex min-w-[2.5ch] justify-end overflow-hidden py-0.5">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={`${b.id}-${count}`}
+                    initial={reduce || !arrived ? false : { opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    transition={reduce ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="inline-block font-display text-[1.25rem] leading-none font-bold text-ink tabular"
+                  >
+                    {count}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
             </div>
           </div>
 
           {/* Orders / appointments list (fixed 4-row space so nothing below jumps) */}
           <div className="min-w-0">
-            <div className="flex items-baseline justify-between gap-2">
-              <h4 id="try-order-to" className="font-display text-[15.5px] font-bold text-ink">
-                {b.ownerTitle}
-              </h4>
-              <span className="text-[13px] text-slate tabular">{rows.length} shown</span>
-            </div>
+            <h4 id="try-order-to" className="font-display text-[15.5px] font-bold text-ink">
+              {b.ownerTitle}
+            </h4>
 
-            <ul className="mt-2 grid min-h-[236px] grid-rows-4 divide-y divide-line overflow-hidden rounded-inner border border-line bg-raised">
+            <ul
+              id="try-owner-list"
+              className="mt-2 grid min-h-[236px] grid-rows-4 divide-y divide-line overflow-hidden rounded-inner border border-line bg-raised"
+            >
               {rows.map((r) => {
                 const isNew = r.who === "You" && r.state === "New";
                 return (
@@ -84,17 +106,26 @@ export default function Owner({
                           : { duration: 0.32, ease: [0.16, 1, 0.3, 1] }
                     }
                     className={cn(
-                      "flex min-h-[54px] min-w-0 items-center justify-between gap-3 px-3.5 py-2.5",
-                      isNew ? "bg-champagne-wash" : "bg-raised",
+                      "relative flex min-h-[54px] min-w-0 items-center justify-between gap-3 overflow-hidden px-3.5 py-2.5",
+                      isNew ? "z-10 bg-champagne-wash" : "z-0 bg-raised",
                     )}
                   >
-                    <span className="min-w-0 flex-1 text-[14px] leading-snug text-ink">
+                    {isNew && !reduce ? (
+                      <motion.span
+                        aria-hidden="true"
+                        initial={{ opacity: 1 }}
+                        animate={{ opacity: 0 }}
+                        transition={{ duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
+                        className="pointer-events-none absolute inset-0 bg-champagne/35 ring-1 ring-inset ring-champagne"
+                      />
+                    ) : null}
+                    <span className="relative min-w-0 flex-1 text-[14px] leading-snug text-ink">
                       <span className="font-medium">{r.who}</span>{" "}
                       <span className="text-ink-soft">· {r.what}</span>
                     </span>
                     <span
                       className={cn(
-                        "shrink-0 rounded-full px-2.5 py-0.5 text-[13px]",
+                        "relative shrink-0 rounded-full px-2.5 py-0.5 text-[13px]",
                         isNew
                           ? "bg-champagne font-medium text-ink"
                           : "border border-line-strong bg-bg text-ink-soft",
@@ -130,6 +161,9 @@ export default function Owner({
                 Example answers
               </span>
             </div>
+            <p className="mt-1.5 text-[13.5px] leading-snug text-ink-soft">
+              Your assistant answers customers for you. Tap a question.
+            </p>
 
             <div className="mt-2.5 flex flex-wrap gap-2">
               {b.questions.map((q, i) => {
@@ -154,6 +188,7 @@ export default function Owner({
             </div>
 
             <div
+              key={b.id}
               aria-live="polite"
               className="mt-2.5 rounded-inner rounded-tl-[4px] border border-line bg-raised px-3.5 py-3 text-[14px] leading-relaxed text-ink"
             >
