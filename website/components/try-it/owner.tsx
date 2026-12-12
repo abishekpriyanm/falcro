@@ -1,8 +1,9 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 import type { Business, Row } from "@/lib/demo";
+import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
 
 /*
@@ -26,7 +27,7 @@ export default function Owner({
   question: number;
   onAsk: (i: number) => void;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = useStill();
   const activeAnswer = b.questions[question]?.a ?? "";
 
   return (

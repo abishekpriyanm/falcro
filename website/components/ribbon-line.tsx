@@ -1,7 +1,8 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { isSettled, lengthAtY, ribbonSamples, strandOutline, type Point, type RibbonSample } from "@/lib/ribbon-path";
+import { useStill } from "@/lib/use-still";
 
 /*
   The gold ribbon that runs down the page behind the content: two strands that cross at the turns, like the ring in
@@ -12,15 +13,6 @@ import { isSettled, lengthAtY, ribbonSamples, strandOutline, type Point, type Ri
 export function RibbonMark({ line, className, id }: { line: string; className: string; id?: string }) {
   return <span id={id} aria-hidden="true" data-ribbon={line} className={`pointer-events-none absolute size-0 ${className}`} />;
 }
-
-// Motion's own hook reads the setting once; this one also follows a change made while the page is open.
-const STILL = "(prefers-reduced-motion: reduce)";
-const watchStill = (changed: () => void) => {
-  const q = window.matchMedia(STILL);
-  q.addEventListener("change", changed);
-  return () => q.removeEventListener("change", changed);
-};
-export const useStill = () => useSyncExternalStore(watchStill, () => window.matchMedia(STILL).matches, () => false);
 
 const READ_LINE = 0.72; // the ribbon is drawn down to this share of the screen height
 const CATCH_UP = 110; // ms; how softly it follows the reader
