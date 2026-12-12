@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { services, storyOrder, type Service } from "@/lib/content";
+import { services, type Service } from "@/lib/content";
 import { scrollToId } from "@/lib/scroll";
 import { cn } from "@/lib/utils";
 import { SERVICE_EVENT } from "./quote-form";
@@ -16,7 +16,8 @@ import { vignettes } from "./vignettes";
   Desktop: a rail on the left keeps the whole path in view and lights the chapter you are reading.
 */
 
-const chapters = storyOrder.map((id) => services.find((s) => s.id === id)!);
+// services are already in story order
+const chapters = services;
 
 function QuoteLink({ s }: { s: Service }) {
   return (
@@ -39,27 +40,27 @@ function QuoteLink({ s }: { s: Service }) {
 function Chapter({ s, i }: { s: Service; i: number }) {
   const Picture = vignettes[s.id];
   return (
-    <article id={`svc-${s.id}`} aria-labelledby={`svc-${s.id}-h`} className="scroll-mt-28 border-t border-line py-16 first:border-t-0 first:pt-0 sm:py-20">
-      {/* phones: scene, picture, what you get. Desktop: the picture sits beside both. */}
-      <Reveal className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)] xl:grid-rows-[auto_1fr] xl:gap-x-14 xl:gap-y-7">
+    <article id={`svc-${s.id}`} aria-labelledby={`svc-${s.id}-h`} className="scroll-mt-28 border-t border-line py-14 first:border-t-0 first:pt-0 sm:py-16">
+      {/* below xl: scene, picture, what you get, stacked. xl: scene beside picture, the box across the full width under both. */}
+      <Reveal className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)] xl:items-center xl:gap-x-14 xl:gap-y-8">
         <div>
           {/* on phones there is no rail, so the step is named here */}
           <p className="mb-4 flex items-center gap-2.5 text-[0.9rem] text-slate lg:hidden">
             <span className="grid size-6 place-items-center rounded-full border border-champagne text-[0.75rem] font-medium text-champagne-ink tabular">{i + 1}</span>
             {s.story.stage}
           </p>
-          <h3 id={`svc-${s.id}-h`} className="max-w-[22ch] text-[clamp(1.55rem,2.4vw,2.05rem)] leading-[1.16] text-ink">
+          <h3 id={`svc-${s.id}-h`} className="max-w-[34ch] text-[clamp(1.55rem,2.4vw,2.05rem)] leading-[1.16] text-ink">
             {s.story.title}
           </h3>
           <p className="mt-4 max-w-[52ch] text-[1.05rem] leading-relaxed text-ink-soft">{s.story.body}</p>
         </div>
-        <div className="xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:pt-1">
+        <div className="max-w-[36rem] xl:max-w-none">
           <Picture />
         </div>
-        <div>
-          <div className="rounded-[14px] bg-surface p-5 sm:p-6">
+        <div className="xl:col-span-2">
+          <div className="rounded-card bg-surface p-5 sm:p-6">
             <p className="font-display text-[1rem] font-bold text-ink">{s.name}</p>
-            <ul className="mt-3 grid gap-2">
+            <ul className="mt-3 grid gap-2 xl:block xl:columns-2 xl:gap-x-10 xl:space-y-0 [&>li]:xl:mb-2 [&>li]:xl:break-inside-avoid">
               {s.points.map((p) => (
                 <li key={p} className="grid grid-cols-[18px_1fr] gap-2.5 text-[0.95rem] text-ink-soft">
                   <Check className="mt-[0.28em] size-[18px] text-champagne-ink" strokeWidth={2} aria-hidden />
@@ -103,9 +104,9 @@ export default function Journey() {
   }, []);
 
   return (
-    <div className="grid gap-10 lg:grid-cols-12 lg:gap-8">
+    <div className="grid gap-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[15rem_minmax(0,1fr)] xl:gap-12">
       {/* the path, always in view on desktop */}
-      <nav aria-label="The story, step by step" className="hidden lg:col-span-3 lg:block">
+      <nav aria-label="The story, step by step" className="hidden lg:block">
         <ol className="sticky top-28 grid">
           {chapters.map((s, i) => {
             const on = i === active;
@@ -139,7 +140,7 @@ export default function Journey() {
                   }}
                   className="group block"
                 >
-                  <span className={cn("block leading-tight transition-colors duration-300", on ? "font-medium text-ink" : "text-ink-soft group-hover:text-ink")}>
+                  <span className={cn("block text-[0.95rem] leading-tight transition-colors duration-300", on ? "font-medium text-ink" : "text-ink-soft group-hover:text-ink")}>
                     {s.story.stage}
                   </span>
                   <span className={cn("mt-1 block text-[0.85rem] transition-colors duration-300", on ? "text-champagne-ink" : "text-slate")}>{s.name}</span>
@@ -150,7 +151,7 @@ export default function Journey() {
         </ol>
       </nav>
 
-      <div className="lg:col-span-9">
+      <div>
         {chapters.map((s, i) => (
           <Chapter key={s.id} s={s} i={i} />
         ))}

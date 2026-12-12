@@ -5,7 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ArrowRight, LoaderCircle } from "lucide-react";
+import { ArrowRight, LoaderCircle, Phone } from "lucide-react";
 import { company, services } from "@/lib/content";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -18,7 +18,11 @@ const schema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^[+()\d\s-]{7,20}$/, "Write a phone number we can call or message."),
+    .regex(/^[+()\d\s-]{7,20}$/, "Write a phone number we can call or message.")
+    .refine((v) => {
+      const digits = v.replace(/\D/g, "").length;
+      return digits >= 7 && digits <= 15;
+    }, "Write a phone number we can call or message."),
   service: z.string().refine((v) => (serviceIds as readonly string[]).includes(v), "Choose the service you need, or Not sure yet."),
   project: z.string().trim().min(10, "Write a line or two about what you need."),
 });
@@ -27,7 +31,7 @@ type Values = z.infer<typeof schema>;
 export const SERVICE_EVENT = "falcro:service";
 
 const field =
-  "h-12 w-full rounded-xl border border-line-strong bg-raised px-4 text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate/60 focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] aria-[invalid=true]:border-danger";
+  "h-12 w-full rounded-inner border border-line-strong bg-raised px-4 text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate/60 focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] aria-[invalid=true]:border-danger";
 
 function Err({ id, msg }: { id: string; msg?: string }) {
   return (
@@ -39,6 +43,7 @@ function Err({ id, msg }: { id: string; msg?: string }) {
 
 export default function QuoteForm() {
   const [sending, setSending] = useState(false);
+  const [mailed, setMailed] = useState(false);
   const {
     register,
     control,
@@ -67,9 +72,7 @@ export default function QuoteForm() {
       // No form service yet: open the visitor's mail app with the request written out.
       const body = `Name: ${v.name}\nPhone: ${v.phone}\nService: ${serviceName}\n\n${v.project}`;
       window.location.href = `mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      toast("Your mail app is opening", {
-        description: `The request is written out: press send. If nothing opens, email ${company.email} or call ${company.phone}.`,
-      });
+      setMailed(true);
       return;
     }
 
@@ -80,6 +83,7 @@ export default function QuoteForm() {
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) });
       if (!res.ok) throw new Error(String(res.status));
       reset();
+      setMailed(false);
       toast.success("Your quote request is in", { description: "We will reply by phone or email, usually within a working day." });
     } catch {
       toast.error("The request did not send", {
@@ -92,14 +96,14 @@ export default function QuoteForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5 sm:grid-cols-2">
-      <div className="grid gap-2">
+      <div className="grid content-start gap-2">
         <label htmlFor="f-name" className="text-sm font-medium text-ink">
           Name
         </label>
         <input id="f-name" type="text" autoComplete="name" className={field} aria-invalid={!!errors.name} aria-describedby="f-name-err" {...register("name")} />
         <Err id="f-name-err" msg={errors.name?.message} />
       </div>
-      <div className="grid gap-2">
+      <div className="grid content-start gap-2">
         <label htmlFor="f-phone" className="text-sm font-medium text-ink">
           Phone number
         </label>
@@ -115,7 +119,7 @@ export default function QuoteForm() {
         />
         <Err id="f-phone-err" msg={errors.phone?.message} />
       </div>
-      <div className="grid gap-2 sm:col-span-2">
+      <div className="grid content-start gap-2 sm:col-span-2">
         <label id="f-service-label" className="text-sm font-medium text-ink">
           Service needed
         </label>
@@ -146,7 +150,7 @@ export default function QuoteForm() {
         />
         <Err id="f-service-err" msg={errors.service?.message} />
       </div>
-      <div className="grid gap-2 sm:col-span-2">
+      <div className="grid content-start gap-2 sm:col-span-2">
         <label htmlFor="f-brief" className="text-sm font-medium text-ink">
           About your project
         </label>
@@ -169,6 +173,25 @@ export default function QuoteForm() {
         </Button>
         <p className="text-sm text-slate">Free, and you are not committed to anything.</p>
       </div>
+      {mailed && (
+        <div role="status" className="grid gap-3 rounded-inner bg-surface p-4 text-sm leading-relaxed text-ink-soft sm:col-span-2">
+          <p>
+            Your request is written out in your mail app. Press Send there to reach us. If no mail app opened, call us or email{" "}
+            <a href={`mailto:${company.email}`} className="font-medium text-ink underline decoration-champagne underline-offset-[0.25em]">
+              {company.email}
+            </a>
+            .
+          </p>
+          <div>
+            <Button asChild variant="secondary" size="sm" className="h-11 px-5">
+              <a href={`tel:${company.phone.replace(/\s+/g, "")}`}>
+                <Phone className="size-4" strokeWidth={1.75} aria-hidden />
+                Call us
+              </a>
+            </Button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }

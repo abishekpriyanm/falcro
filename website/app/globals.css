@@ -29,6 +29,7 @@
   --font-mono: var(--nf-mono), ui-monospace, monospace;
 
   --radius-card: 16px;
+  --radius-inner: 10px;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
 
@@ -57,10 +58,10 @@
     text-wrap: balance;
     letter-spacing: -0.02em;
   }
-  p { text-wrap: pretty; }
+  p, figcaption, li { text-wrap: pretty; }
 
   ::selection { background: #ecd6ad; color: var(--color-ink); }
-  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; border-radius: 6px; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 3px; }
   a { text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
   input, textarea, select, button { font: inherit; color: inherit; }
   input, textarea { caret-color: var(--color-champagne-ink); }
@@ -124,7 +125,7 @@ html.lenis, html.lenis body { height: auto; }
 .hero-haze {
   background: radial-gradient(50% 50% at 50% 62%, rgb(216 167 92 / 0.18), rgb(232 198 138 / 0.08) 46%, transparent 74%);
 }
-.hero-pool { background: radial-gradient(closest-side, rgb(247 241 230 / 0.90), rgb(247 241 230 / 0.68) 58%, transparent); }
+.hero-pool { background: radial-gradient(closest-side, rgb(247 241 230 / 0.95), rgb(247 241 230 / 0.84) 60%, rgb(247 241 230 / 0.42) 82%, transparent); }
 
 /* the gold words in the headline: solid gold, 3.65:1 at heading size */
 .gold-words { color: var(--color-gold-text); }

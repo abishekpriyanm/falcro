@@ -3,12 +3,12 @@
 import { motion, useReducedMotion } from "motion/react";
 import { staggerItem } from "./reveal";
 
-type Step = { name: string; short: string; body: string };
+type Step = { name: string; body: string };
 
 /*
-  The six steps on one gold wave. Desktop: the wave runs left to right through six nodes, high and low in turn,
-  with a second fainter strand woven round it; it draws itself once when it scrolls into view.
-  Phones: the same steps down a single gold line.
+  The six steps on one gold wave. Desktop: the wave runs left to right through six nodes, high and low in turn;
+  it draws itself once when it scrolls into view.
+  Below 1024px: the same steps down a single gold line.
 */
 
 const W = 1200;
@@ -17,9 +17,9 @@ const HIGH = 22;
 const LOW = 62;
 
 // a smooth path through the node centres, flat at each node
-function wave(offset = 0) {
+function wave() {
   const xs = Array.from({ length: 6 }, (_, i) => ((i + 0.5) / 6) * W);
-  const ys = xs.map((_, i) => (i % 2 === 0 ? HIGH : LOW) + offset * (i % 2 === 0 ? 1 : -1));
+  const ys = xs.map((_, i) => (i % 2 === 0 ? HIGH : LOW));
   let d = `M 0 ${(ys[0] + ys[1]) / 2 - 6} C ${xs[0] * 0.5} ${ys[0]}, ${xs[0] * 0.6} ${ys[0]}, ${xs[0]} ${ys[0]}`;
   for (let i = 1; i < 6; i++) {
     const mid = (xs[i] - xs[i - 1]) / 2;
@@ -41,8 +41,8 @@ export default function Process({ steps }: { steps: Step[] }) {
 
   return (
     <>
-      {/* desktop and tablet */}
-      <div className="relative hidden md:block">
+      {/* desktop */}
+      <div className="relative hidden pt-4 lg:block">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[90px] w-full overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id="wave-gold" x1="0" x2="1" y1="0" y2="0">
@@ -53,8 +53,6 @@ export default function Process({ steps }: { steps: Step[] }) {
               <stop offset="1" stopColor="#b47a32" stopOpacity="0" />
             </linearGradient>
           </defs>
-          <motion.path d={wave(12)} fill="none" stroke="#c68b40" strokeOpacity="0.28" strokeWidth="1.2" vectorEffect="non-scaling-stroke" {...draw} transition={{ duration: 2, ease: [0.16, 1, 0.3, 1], delay: 0.15 }} />
-          <motion.path d={wave(-8)} fill="none" stroke="#c68b40" strokeOpacity="0.2" strokeWidth="1" vectorEffect="non-scaling-stroke" {...draw} transition={{ duration: 2, ease: [0.16, 1, 0.3, 1], delay: 0.3 }} />
           <motion.path d={wave()} fill="none" stroke="url(#wave-gold)" strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" {...draw} transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }} />
         </svg>
 
@@ -76,19 +74,17 @@ export default function Process({ steps }: { steps: Step[] }) {
               >
                 <span className="size-2.5 rounded-full bg-champagne" />
               </span>
-              <h3 className="mt-6 font-display text-[1rem] font-bold tracking-[0.01em] text-ink uppercase">
+              <h3 className="mt-6 font-display text-[1rem] font-bold whitespace-nowrap text-ink">
                 {i + 1}. {s.name}
               </h3>
-              <p className="mx-auto mt-1.5 max-w-[19ch] text-[0.92rem] leading-snug text-ink-soft" title={s.body}>
-                {s.short}
-              </p>
+              <p className="mx-auto mt-1.5 max-w-[22ch] text-[0.9rem] leading-snug text-ink-soft">{s.body}</p>
             </motion.li>
           ))}
         </motion.ol>
       </div>
 
-      {/* phones */}
-      <ol className="relative grid gap-8 pl-12 md:hidden">
+      {/* below 1024px */}
+      <ol className="relative grid gap-8 pl-12 lg:hidden">
         <span aria-hidden className="absolute top-2 bottom-2 left-[12px] w-px bg-gradient-to-b from-champagne/0 via-champagne to-champagne/0" />
         {steps.map((s, i) => (
           <li key={s.name} className="relative">
@@ -98,7 +94,7 @@ export default function Process({ steps }: { steps: Step[] }) {
             >
               <span className="size-2 rounded-full bg-champagne" />
             </span>
-            <h3 className="font-display text-[1rem] font-bold text-ink uppercase">
+            <h3 className="font-display text-[1rem] font-bold text-ink">
               {i + 1}. {s.name}
             </h3>
             <p className="mt-1 text-ink-soft">{s.body}</p>

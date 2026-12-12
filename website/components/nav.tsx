@@ -34,14 +34,28 @@ const serviceIcons: Record<string, LucideIcon> = {
 
 const PANEL_EASE = [0.25, 1, 0.5, 1] as const;
 
-export function Logo({ className }: { className?: string }) {
-  return (
-    <a href="#top" aria-label="Falcro Groups, home" className={cn("flex items-center gap-2.5 py-1.5", className)}>
+export function Logo({ className, as = "a" }: { className?: string; as?: "a" | "span" }) {
+  const mark = (
+    <>
       <img src="/falcro-mark.png" alt="" width={44} height={38} className="h-[38px] w-auto" aria-hidden="true" />
       <span aria-hidden="true" className="grid leading-none">
         <span className="font-display text-[1.32rem] font-normal tracking-[0.06em] text-ink">FALCRO</span>
         <span className="mt-[3px] pl-[0.2em] font-display text-[0.6rem] font-medium tracking-[0.42em] text-champagne-ink">GROUPS</span>
       </span>
+    </>
+  );
+  const cls = cn("flex items-center gap-2.5 py-1.5", className);
+  if (as === "span") {
+    return (
+      <span className={cls}>
+        <span className="sr-only">Falcro Groups</span>
+        {mark}
+      </span>
+    );
+  }
+  return (
+    <a href="#top" aria-label="Falcro Groups, home" className={cls}>
+      {mark}
     </a>
   );
 }
@@ -150,7 +164,9 @@ export default function Nav() {
     };
   }, [panelOpen, closeImmediate]);
 
-  const lastRowStart = services.length - (services.length % 2 === 0 ? 2 : 1);
+  // 5 items in 2 columns: an odd last item spans both columns; no row border sits over an empty cell
+  const odd = services.length % 2 === 1;
+  const lastRowStart = odd ? services.length - 1 : services.length - 2;
 
   return (
     <>
@@ -279,6 +295,7 @@ export default function Nav() {
                                           key={s.id}
                                           className={cn(
                                             "py-0.5",
+                                            odd && index === services.length - 1 && "col-span-2",
                                             index < lastRowStart && "border-b border-line",
                                           )}
                                         >
@@ -290,7 +307,7 @@ export default function Nav() {
                                               closeImmediate();
                                               window.dispatchEvent(new CustomEvent(OPEN_SERVICE_EVENT, { detail: s.id }));
                                             }}
-                                            className="group/row flex min-h-[64px] items-center gap-3.5 rounded-xl px-3 py-3 transition-colors duration-200 hover:bg-surface"
+                                            className="group/row flex min-h-[64px] items-center gap-3.5 rounded-inner px-3 py-3 transition-colors duration-200 hover:bg-surface"
                                           >
                                             <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line-strong bg-bg">
                                               <Icon className="size-[18px] text-ink" strokeWidth={1.5} aria-hidden="true" />
@@ -314,9 +331,9 @@ export default function Nav() {
                                     })}
                                   </ul>
 
-                                  <div className="col-span-4 flex flex-col justify-between rounded-xl bg-surface p-6">
+                                  <div className="col-span-4 flex flex-col justify-between rounded-inner bg-surface p-6">
                                     <div>
-                                      <p className="font-display text-[1.35rem] leading-tight tracking-[-0.02em] text-ink">
+                                      <p className="font-display text-[1.35rem] font-bold leading-tight tracking-[-0.02em] text-ink">
                                         Not sure which you need?
                                       </p>
                                       <p className="mt-2.5 text-sm leading-relaxed text-ink-soft">
@@ -334,6 +351,7 @@ export default function Nav() {
                                           }}
                                         >
                                           Get a free quote
+                                          <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
                                         </a>
                                       </Button>
                                     </div>
@@ -394,11 +412,8 @@ export default function Nav() {
             </SheetTrigger>
             <SheetContent>
               <div className="flex h-[72px] items-center justify-between px-5">
-                <SheetTitle asChild>
-                  <span className="flex items-center gap-2.5 font-display text-[1.15rem] font-semibold text-ink">
-                    <img src="/falcro-mark.png" alt="" width={37} height={32} className="h-8 w-auto" aria-hidden="true" />
-                    Falcro Groups
-                  </span>
+                <SheetTitle>
+                  <Logo as="span" />
                 </SheetTitle>
                 <SheetClose asChild>
                   <Button variant="secondary" size="icon" aria-label="Close menu">
@@ -420,7 +435,7 @@ export default function Nav() {
                       <a
                         href={n.href}
                         onClick={(e) => go(e, n.href.slice(1))}
-                        className="flex items-center justify-between py-5 font-display text-[1.75rem] tracking-[-0.02em] text-ink"
+                        className="flex items-center justify-between py-5 font-display text-[1.5rem] font-semibold tracking-[-0.02em] text-ink"
                       >
                         {n.label}
                         <ArrowRight className="size-5 text-champagne-ink" strokeWidth={1.5} aria-hidden />
@@ -441,12 +456,13 @@ export default function Nav() {
                   <Button asChild variant="secondary" size="lg" className="w-full">
                     <a href={`tel:${company.phone.replace(/\s+/g, "")}`}>
                       <Phone className="size-4" strokeWidth={1.75} aria-hidden />
-                      Call {company.phone}
+                      Call us
                     </a>
                   </Button>
                   <Button asChild size="lg" className="w-full">
                     <a href="#quote" onClick={(e) => go(e, "quote")}>
                       Get a free quote
+                      <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
                     </a>
                   </Button>
                 </div>

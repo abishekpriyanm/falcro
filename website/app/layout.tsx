@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
+import MobileBar from "@/components/mobile-bar";
 import SmoothScroll from "@/components/smooth-scroll";
 import "./globals.css";
 
@@ -53,12 +54,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <SmoothScroll />
         {children}
+        <MobileBar />
         <Toaster
           position="bottom-center"
           offset={88}
+          mobileOffset={{ bottom: 96, left: 16, right: 16 }}
           toastOptions={{
             classNames: {
-              toast: "!rounded-[14px] !border !border-line !bg-raised !text-ink !shadow-lift !font-sans",
+              toast: "!rounded-card !border !border-line !bg-raised !text-ink !shadow-lift !font-sans",
               description: "!text-ink-soft",
             },
           }}
