@@ -61,10 +61,12 @@ export default function TryIt() {
     if (performance.now() - sentAt.current > DOUBLE_CLICK) act({ type: "reset" });
   };
 
-  const chooseService = (id: string) => {
+  const chooseService = (id: string, byKeyboard: boolean) => {
     window.dispatchEvent(new CustomEvent(SERVICE_EVENT, { detail: id }));
     history.replaceState(null, "", `?service=${id}#quote`);
     scrollToId("quote");
+    // carry on typing in the form; not after a tap, which would open the phone's keyboard
+    if (byKeyboard) document.querySelector<HTMLElement>("#quote input")?.focus({ preventScroll: true });
   };
 
   return (
@@ -77,7 +79,7 @@ export default function TryIt() {
             <h2 id="try-h" className="text-[clamp(1.9rem,3.3vw,2.6rem)] leading-[1.1] text-ink">
               See it with your own business.
             </h2>
-            <p className="mt-3 text-[1.08rem] text-ink-soft">Type your business name and choose what you do. The examples below change to match.</p>
+            <p className="mt-3 text-[1.08rem] text-balance text-ink-soft">Type your business name and choose what you do. The examples below change to match.</p>
           </div>
 
           <div className="mx-auto mt-10 grid max-w-[44rem] gap-5">
@@ -89,6 +91,8 @@ export default function TryIt() {
                 id="try-name"
                 type="text"
                 autoComplete="organization"
+                autoCapitalize="words"
+                spellCheck={false}
                 maxLength={NAME_MAX}
                 placeholder={b.exampleName}
                 value={state.typed}
@@ -130,10 +134,12 @@ export default function TryIt() {
 
           <div className="relative mt-20 rounded-card border border-line bg-raised p-6 text-center shadow-soft sm:p-10">
             <RibbonMark line="a" className="top-0 -left-2.5 sm:-left-4 lg:left-1/2" />
-            <h3 className="text-[1.5rem] leading-tight [overflow-wrap:anywhere] text-ink">What should we help {name} with first?</h3>
-            <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+            <h3 className="text-[clamp(1.25rem,2.4vw,1.5rem)] leading-tight [overflow-wrap:anywhere] text-ink">
+              What should we help <span className="text-gold-text">{name}</span> with first?
+            </h3>
+            <div className="mt-6 grid gap-2.5 sm:flex sm:flex-wrap sm:justify-center">
               {[...services.map((s) => ({ id: s.id, name: s.name })), { id: "not-sure", name: "Not sure yet" }].map((s) => (
-                <button key={s.id} type="button" onClick={() => chooseService(s.id)} className="min-h-11 rounded-full border border-line-strong bg-bg px-5 text-[0.95rem] text-ink transition-colors duration-200 hover:border-champagne hover:bg-champagne-wash">
+                <button key={s.id} type="button" onClick={(e) => chooseService(s.id, e.detail === 0)} className="min-h-11 cursor-pointer rounded-full border border-line-strong bg-bg px-5 text-[0.95rem] text-ink transition-colors duration-200 hover:border-champagne hover:bg-champagne-wash">
                   {s.name}
                 </button>
               ))}
