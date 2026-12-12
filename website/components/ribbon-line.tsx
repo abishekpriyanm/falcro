@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { memo, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { isSettled, lengthAtY, ribbonSamples, strandOutline, type Point, type RibbonSample } from "@/lib/ribbon-path";
 import { useStill } from "@/lib/use-still";
 
@@ -51,11 +51,79 @@ function Shade({ id, samples, strand, from, to }: { id: string; samples: RibbonS
   );
 }
 
+// One named line. Memoised, and with its own drawing, so a change to one line leaves the others alone.
+const Ribbon = memo(function Ribbon({ line: { name, samples, pieces }, wrap, still }: { line: Line; wrap: RefObject<HTMLDivElement | null>; still: boolean }) {
+  const group = useRef<SVGGElement>(null);
+  const started = useRef(false); // already drawn once; a new layout must not replay it
+
+  // draw it down to where the reader is
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el || !group.current) return;
+    const paths = group.current.querySelectorAll("path");
+    const states = pieces.map(() => "");
+    let shown = 0;
+    const draw = () =>
+      pieces.forEach(({ from, to }, k) => {
+        const state = shown <= samples[from].length ? "none" : isSettled(samples, to, shown) ? "whole" : "part";
+        if (state === states[k] && state !== "part") return;
+        states[k] = state;
+        const upTo = state === "whole" ? Infinity : shown;
+        ([0, 1] as const).forEach((s) => paths[k * 2 + s].setAttribute("d", state === "none" ? "" : strandOutline(samples, s, from, to, upTo)));
+      });
+    const target = () => lengthAtY(samples, window.innerHeight * READ_LINE - el.getBoundingClientRect().top);
+    if (still) shown = Infinity;
+    else if (started.current) shown = target();
+    started.current = true;
+    draw();
+    if (still) return;
+    let raf = 0;
+    let last = 0;
+    const step = (now: number) => {
+      const follow = 1 - Math.exp(-Math.min(64, last ? now - last : 16.7) / CATCH_UP);
+      last = now;
+      const end = target();
+      const there = Math.abs(end - shown) < 0.5;
+      if (end !== shown) {
+        shown = there ? end : shown + (end - shown) * follow;
+        draw();
+      }
+      raf = there ? 0 : requestAnimationFrame(step);
+      if (there) last = 0;
+    };
+    const wake = () => {
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+    wake();
+    window.addEventListener("scroll", wake, { passive: true });
+    window.addEventListener("resize", wake);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", wake);
+      window.removeEventListener("resize", wake);
+    };
+  }, [samples, pieces, wrap, still]);
+
+  return (
+    <g ref={group} data-ribbon-line={name}>
+      {pieces.map(({ from, to }, k) =>
+        ([0, 1] as const).map((s) => {
+          const id = `ribbon-${name}-${k}-${s}`;
+          return (
+            <g key={id}>
+              <Shade id={id} samples={samples} strand={s} from={from} to={to} />
+              <path fill={`url(#${id})`} />
+            </g>
+          );
+        }),
+      )}
+    </g>
+  );
+});
+
 export default function RibbonLine({ children }: { children: ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null);
-  const svg = useRef<SVGSVGElement>(null);
   const [lines, setLines] = useState<Line[]>([]);
-  const started = useRef(new Set<string>()); // lines already drawn once; a new layout must not replay them
   const still = useStill();
 
   // work the lines out from the marks, and again whenever the layout changes size
@@ -63,7 +131,7 @@ export default function RibbonLine({ children }: { children: ReactNode }) {
     const el = wrap.current;
     if (!el) return;
     let raf = 0;
-    let key = "";
+    const worked = new Map<string, { key: string; line: Line[] }>(); // each line as last worked out, kept until its marks move
     const measure = () => {
       const box = el.getBoundingClientRect();
       const groups: Record<string, Point[]> = {};
@@ -72,10 +140,15 @@ export default function RibbonLine({ children }: { children: ReactNode }) {
         const half = (v: number) => Math.round(v * 2) / 2;
         (groups[m.dataset.ribbon!] ??= []).push({ x: half(r.left - box.left), y: half(r.top - box.top) });
       });
-      const next = JSON.stringify(groups);
-      if (next === key) return;
-      key = next;
-      setLines(Object.entries(groups).flatMap(([name, points]) => toLine(name, points)));
+      let changed = worked.size !== Object.keys(groups).length;
+      for (const name of worked.keys()) if (!groups[name]) worked.delete(name);
+      for (const [name, points] of Object.entries(groups)) {
+        const key = JSON.stringify(points);
+        if (worked.get(name)?.key === key) continue;
+        worked.set(name, { key, line: toLine(name, points) });
+        changed = true;
+      }
+      if (changed) setLines([...worked.values()].flatMap((w) => w.line));
     };
     const later = () => {
       cancelAnimationFrame(raf);
@@ -92,86 +165,11 @@ export default function RibbonLine({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // draw them down to where the reader is
-  useLayoutEffect(() => {
-    const el = wrap.current;
-    if (!el || !svg.current || lines.length === 0) return;
-    const ribbons = lines.map((line, i) => {
-      const paths = svg.current!.children[i].querySelectorAll("path");
-      const strands = line.pieces.map((_, k) => [paths[k * 2], paths[k * 2 + 1]]);
-      return { ...line, strands, state: line.pieces.map(() => ""), shown: 0 };
-    });
-    const draw = (r: (typeof ribbons)[number]) =>
-      r.pieces.forEach(({ from, to }, k) => {
-        const state = r.shown <= r.samples[from].length ? "none" : isSettled(r.samples, to, r.shown) ? "whole" : "part";
-        if (state === r.state[k] && state !== "part") return;
-        r.state[k] = state;
-        const shown = state === "whole" ? Infinity : r.shown;
-        r.strands[k].forEach((p, s) => p.setAttribute("d", state === "none" ? "" : strandOutline(r.samples, s as 0 | 1, from, to, shown)));
-      });
-    if (still) {
-      ribbons.forEach((r) => {
-        r.shown = Infinity;
-        draw(r);
-        started.current.add(r.name);
-      });
-      return;
-    }
-    const readTo = () => window.innerHeight * READ_LINE - el.getBoundingClientRect().top;
-    const here = readTo();
-    for (const r of ribbons) {
-      if (started.current.has(r.name)) r.shown = lengthAtY(r.samples, here);
-      started.current.add(r.name);
-      draw(r);
-    }
-    let raf = 0;
-    let last = 0;
-    const step = (now: number) => {
-      const follow = 1 - Math.exp(-Math.min(64, last ? now - last : 16.7) / CATCH_UP);
-      last = now;
-      const y = readTo();
-      let moving = false;
-      for (const r of ribbons) {
-        const target = lengthAtY(r.samples, y);
-        if (target === r.shown) continue;
-        r.shown += (target - r.shown) * follow;
-        if (Math.abs(target - r.shown) < 0.5) r.shown = target;
-        else moving = true;
-        draw(r);
-      }
-      raf = moving ? requestAnimationFrame(step) : 0;
-      if (!moving) last = 0;
-    };
-    const wake = () => {
-      if (!raf) raf = requestAnimationFrame(step);
-    };
-    wake();
-    window.addEventListener("scroll", wake, { passive: true });
-    window.addEventListener("resize", wake);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", wake);
-      window.removeEventListener("resize", wake);
-    };
-  }, [lines, still]);
-
   return (
     <div ref={wrap} className="relative isolate">
-      <svg ref={svg} aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full overflow-visible">
-        {lines.map(({ name, samples, pieces }) => (
-          <g key={name} data-ribbon-line={name}>
-            {pieces.map(({ from, to }, k) =>
-              ([0, 1] as const).map((s) => {
-                const id = `ribbon-${name}-${k}-${s}`;
-                return (
-                  <g key={id}>
-                    <Shade id={id} samples={samples} strand={s} from={from} to={to} />
-                    <path fill={`url(#${id})`} />
-                  </g>
-                );
-              }),
-            )}
-          </g>
+      <svg aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 size-full overflow-visible">
+        {lines.map((line) => (
+          <Ribbon key={line.name} line={line} wrap={wrap} still={still} />
         ))}
       </svg>
       {children}
