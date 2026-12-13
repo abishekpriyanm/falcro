@@ -793,6 +793,15 @@ Send desktop and phone screenshots and the local address. Ask whether it has the
 
 # Phase 2: the rest of the page
 
+**Learned in phase 1. Follow these where they differ from the tasks below:**
+
+- Do not add `scroll-mt-*` classes. The page already leaves 88px for the menu, and they are added on top of it.
+- Give each section its own ribbon line name ("b", "c" and so on). One long line is redrawn whole whenever the page changes height, such as when a question opens.
+- Keep the mark with `id="try-order-rail"`; the travelling order joins the ribbon there.
+- Use `useStill` from `lib/use-still.ts` for reduced motion, not `useReducedMotion`, so content is never hidden on first load.
+- The form fills in below the fold on phones. Show "You chose: [service]" at the top of the form card, announced to screen readers.
+- The code printed in phase 1 is the starting version. The files in `website/` are now the truth.
+
 ## Task 8. Wording
 
 **Files:** change `lib/content.ts`.
@@ -816,7 +825,7 @@ Send desktop and phone screenshots and the local address. Ask whether it has the
 
 **Files:** create `components/services.tsx`; change `app/page.tsx`, `lib/content.ts`; delete `components/journey.tsx`, `components/vignettes.tsx`.
 
-- [ ] Build the section from the spec: two wide panels, then three. Every panel is opaque, keeps `id="svc-<id>"` and `scroll-mt-28`, and shows its headline, points and "Good for" line. One quote button follows.
+- [ ] Build the section from the spec: two wide panels, then three. Every panel is opaque, keeps `id="svc-<id>"`, and shows its headline, points and "Good for" line. One quote button follows.
 - [ ] Move the `OPEN_SERVICE_EVENT` listener from `journey.tsx` into this component. The menu depends on it.
 - [ ] Delete the two files and the `story` and `quoteLabel` fields. `grep -rn "story\|quoteLabel\|vignettes\|Journey" app components lib` should find nothing in use.
 - [ ] Test all five services from the desktop menu, phone menu and footer. Commit: `feat: plain services section, remove the bakery story`.
