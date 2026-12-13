@@ -6,10 +6,14 @@ export const setLenis = (l: Lenis | null) => {
   lenis = l;
 };
 
+// Stops where the browser's own links stop: the page's scroll-padding-top (globals.css) leaves room for the menu.
+// Lenis counts that padding too, and any scroll-margin, so it needs no offset here.
 export function scrollToId(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
-  if (lenis) lenis.scrollTo(el, { offset: -80 });
+  // Lenis measures from where it last saw the page. If the browser has just moved it (giving focus back to the menu
+  // button does that), Lenis has not heard yet, so add the difference.
+  if (lenis) lenis.scrollTo(el, { offset: lenis.actualScroll - lenis.animatedScroll });
   else {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
