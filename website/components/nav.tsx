@@ -70,6 +70,7 @@ export default function Nav() {
   const panelId = useId();
   const servicesItemRef = useRef<HTMLLIElement>(null);
   const servicesBtnRef = useRef<HTMLButtonElement>(null);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
   const firstLinkRef = useRef<HTMLAnchorElement>(null);
   const focusFirstOnOpenRef = useRef(false);
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -405,12 +406,18 @@ export default function Nav() {
           </div>
 
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetTrigger asChild>
+            <SheetTrigger ref={menuBtnRef} asChild>
               <Button variant="secondary" size="icon" className="md:hidden" aria-label="Open menu">
                 <Menu className="size-[18px]" strokeWidth={1.75} />
               </Button>
             </SheetTrigger>
-            <SheetContent>
+            <SheetContent
+              // Radix gives focus back to the button without preventScroll, and the browser then moves the page
+              onCloseAutoFocus={(e) => {
+                e.preventDefault();
+                menuBtnRef.current?.focus({ preventScroll: true });
+              }}
+            >
               <div className="flex h-[72px] items-center justify-between px-5">
                 <SheetTitle>
                   <Logo as="span" />
