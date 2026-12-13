@@ -23,12 +23,20 @@ const schema = z.object({
       const digits = v.replace(/\D/g, "").length;
       return digits >= 7 && digits <= 15;
     }, "Write a phone number we can call or message."),
+  email: z
+    .string()
+    .trim()
+    .refine((v) => v === "" || z.email().safeParse(v).success, "Check the email address, or leave it empty."),
+  business: z.string().trim().max(80, "Use a shorter business name."),
   service: z.string().refine((v) => (serviceIds as readonly string[]).includes(v), "Choose the service you need, or Not sure yet."),
   project: z.string().trim().min(10, "Write a line or two about what you need."),
 });
 type Values = z.infer<typeof schema>;
 
+// Sent by the live example: the service chosen there, and the business name if the visitor typed one.
 export const SERVICE_EVENT = "falcro:service";
+export type ServiceChoice = { service: string; business?: string };
+const serviceName = (id: string) => services.find((s) => s.id === id)?.name ?? "Not sure yet";
 
 const field =
   "h-12 w-full rounded-inner border border-line-strong bg-raised px-4 text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate/60 focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] aria-[invalid=true]:border-danger";
@@ -44,33 +52,41 @@ function Err({ id, msg }: { id: string; msg?: string }) {
 export default function QuoteForm() {
   const [sending, setSending] = useState(false);
   const [mailed, setMailed] = useState(false);
+  const [chosen, setChosen] = useState(""); // a service picked elsewhere on the page, named at the top of the form
   const {
     register,
     control,
     handleSubmit,
     setValue,
+    getFieldState,
     reset,
-    formState: { errors },
-  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { name: "", phone: "", service: "", project: "" }, mode: "onTouched" });
+    formState: { errors, dirtyFields },
+  } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { name: "", phone: "", email: "", business: "", service: "", project: "" }, mode: "onTouched" });
 
-  // A "Request a ... quote" link (?service=<id>#quote) chooses that service.
+  void dirtyFields; // read while rendering, or react-hook-form does not keep track of which fields were edited
+
+  // A ?service=<id>#quote link, or a choice in the live example, fills the form in.
   useEffect(() => {
-    const choose = (id: string | null) => {
-      if (id && (serviceIds as readonly string[]).includes(id)) setValue("service", id, { shouldValidate: false });
+    const choose = ({ service, business }: ServiceChoice) => {
+      if (!(serviceIds as readonly string[]).includes(service)) return;
+      setValue("service", service, { shouldValidate: false });
+      setChosen(service);
+      // a business name the visitor wrote here themselves stays as it is
+      if (business && !getFieldState("business").isDirty) setValue("business", business);
     };
-    choose(new URLSearchParams(window.location.search).get("service"));
-    const on = (e: Event) => choose((e as CustomEvent<string>).detail);
+    choose({ service: new URLSearchParams(window.location.search).get("service") ?? "" });
+    const on = (e: Event) => choose((e as CustomEvent<ServiceChoice>).detail);
     window.addEventListener(SERVICE_EVENT, on);
     return () => window.removeEventListener(SERVICE_EVENT, on);
-  }, [setValue]);
+  }, [setValue, getFieldState]);
 
   const onSubmit = async (v: Values) => {
-    const serviceName = services.find((s) => s.id === v.service)?.name ?? "Not sure yet";
-    const subject = `Free quote request: ${serviceName}`;
+    const service = serviceName(v.service);
+    const subject = `Free quote request: ${service}`;
 
     if (!company.web3formsKey && !company.formEndpoint) {
       // No form service yet: open the visitor's mail app with the request written out.
-      const body = `Name: ${v.name}\nPhone: ${v.phone}\nService: ${serviceName}\n\n${v.project}`;
+      const body = [`Name: ${v.name}`, `Phone: ${v.phone}`, v.email && `Email: ${v.email}`, v.business && `Business: ${v.business}`, `Service: ${service}`, `\n${v.project}`].filter(Boolean).join("\n");
       window.location.href = `mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       setMailed(true);
       return;
@@ -79,12 +95,14 @@ export default function QuoteForm() {
     setSending(true);
     try {
       const url = company.web3formsKey ? "https://api.web3forms.com/submit" : company.formEndpoint;
-      const payload = { ...v, service: serviceName, subject, ...(company.web3formsKey ? { access_key: company.web3formsKey, from_name: "Falcro website" } : {}) };
+      // an empty optional field becomes undefined, which JSON leaves out
+      const payload = { ...v, email: v.email || undefined, business: v.business || undefined, service, subject, ...(company.web3formsKey ? { access_key: company.web3formsKey, from_name: "Falcro website" } : {}) };
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) });
       if (!res.ok) throw new Error(String(res.status));
       reset();
+      setChosen("");
       setMailed(false);
-      toast.success("Your quote request is in", { description: "We will reply by phone or email, usually within a working day." });
+      toast.success("Your quote request is in", { description: `We will reply by phone${v.email ? " or email" : ""}, usually within a working day.` });
     } catch {
       toast.error("The request did not send", {
         description: `Check your connection and try again, or call us on ${company.phone}.`,
@@ -96,6 +114,10 @@ export default function QuoteForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5 sm:grid-cols-2">
+      {/* on a phone the service field itself is further down, so say here what was chosen */}
+      <p role="status" className={cn("sm:col-span-2", chosen ? "rounded-inner bg-champagne-wash px-4 py-3 text-ink" : "sr-only")}>
+        {chosen ? `You chose: ${serviceName(chosen)}` : null}
+      </p>
       <div className="grid content-start gap-2">
         <label htmlFor="f-name" className="text-sm font-medium text-ink">
           Name
@@ -119,6 +141,20 @@ export default function QuoteForm() {
         />
         <Err id="f-phone-err" msg={errors.phone?.message} />
       </div>
+      <div className="grid content-start gap-2">
+        <label htmlFor="f-email" className="text-sm font-medium text-ink">
+          Email <span className="font-normal text-slate">(optional)</span>
+        </label>
+        <input id="f-email" type="email" inputMode="email" autoComplete="email" className={field} aria-invalid={!!errors.email} aria-describedby="f-email-err" {...register("email")} />
+        <Err id="f-email-err" msg={errors.email?.message} />
+      </div>
+      <div className="grid content-start gap-2">
+        <label htmlFor="f-business" className="text-sm font-medium text-ink">
+          Business name <span className="font-normal text-slate">(optional)</span>
+        </label>
+        <input id="f-business" type="text" autoComplete="organization" className={field} aria-invalid={!!errors.business} aria-describedby="f-business-err" {...register("business")} />
+        <Err id="f-business-err" msg={errors.business?.message} />
+      </div>
       <div className="grid content-start gap-2 sm:col-span-2">
         <label id="f-service-label" className="text-sm font-medium text-ink">
           Service needed
@@ -127,7 +163,12 @@ export default function QuoteForm() {
           control={control}
           name="service"
           render={({ field: f }) => (
-            <Select value={f.value} onValueChange={f.onChange} name={f.name}>
+            <Select
+              value={f.value}
+              onValueChange={(v) => {
+                f.onChange(v);
+                setChosen(""); // changed here, so the line above no longer says anything new
+              }} name={f.name}>
               <SelectTrigger
                 id="f-service"
                 aria-labelledby="f-service-label"
@@ -171,7 +212,7 @@ export default function QuoteForm() {
           {sending ? "Sending" : "Get a free quote"}
           {!sending && <ArrowRight className="size-4 transition-transform duration-300 group-hover/btn:translate-x-0.5" aria-hidden />}
         </Button>
-        <p className="text-sm text-slate">Free, and you are not committed to anything.</p>
+        <p className="max-w-[36ch] text-sm text-slate">Free, and you are not committed to anything. We use these details only to reply to you.</p>
       </div>
       {mailed && (
         <div role="status" className="grid gap-3 rounded-inner bg-surface p-4 text-sm leading-relaxed text-ink-soft sm:col-span-2">

@@ -68,7 +68,7 @@ export default function Process({ steps }: { steps: Step[] }) {
               <h3 className="mt-6 font-display text-[1rem] font-bold whitespace-nowrap text-ink">
                 {i + 1}. {s.name}
               </h3>
-              <p className="mx-auto mt-1.5 max-w-[22ch] text-[0.9rem] leading-snug text-ink-soft">{s.body}</p>
+              <p className="mx-auto mt-1.5 max-w-[22ch] text-[0.95rem] leading-snug text-ink-soft">{s.body}</p>
             </motion.li>
           ))}
         </motion.ol>

@@ -22,9 +22,9 @@ export const metadata: Metadata = {
   // CLIENT: add metadataBase and alternates.canonical once the domain is live.
   openGraph: {
     type: "website",
-    title: "Falcro Groups: the digital tools your business runs on",
-    description: "Websites, apps, business software, branding, AI automation and SEO optimization, from Chennai.",
-    images: ["/share.jpg"],
+    title: "Falcro Groups: your business deserves better digital experiences",
+    description: "Websites, apps, business software, AI, branding and SEO optimization, from Chennai.",
+    images: [{ url: "/share.jpg", width: 1200, height: 630, alt: "Falcro Groups. Your business deserves better digital experiences." }],
   },
   twitter: { card: "summary_large_image" },
 };

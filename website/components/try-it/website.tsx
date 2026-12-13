@@ -5,9 +5,10 @@ import { ArrowDown, ArrowRight, Check, Lock } from "lucide-react";
 import { initials, type Business } from "@/lib/demo";
 import { cn } from "@/lib/utils";
 import { Banner } from "./business-art";
+import { SampleNote, StageHead } from "./stage-head";
 
 /*
-  Stage 2 ("Win the customer"): a small interactive website for the chosen business.
+  Stage 2 ("Convert visitors"): a small interactive website for the chosen business.
   The last two rows never change size: the chosen item and the order button become the confirmation and the button
   that goes to the owner's screen. #try-order-from, where the travelling order starts, is on the order button and then
   on the confirmation.
@@ -82,17 +83,10 @@ export default function Website({
 
   return (
     <article className="flex min-w-0 flex-col rounded-card border border-line bg-raised p-5 shadow-soft sm:p-6">
-      <div className="flex items-center gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full border border-champagne bg-champagne-wash/75 font-mono text-[13px] font-medium text-champagne-ink tabular">
-          2
-        </span>
-        <span className="eyebrow !text-[13px]">Win the customer</span>
-      </div>
-      <h3 className="mt-3 text-[clamp(1.3rem,2vw,1.65rem)] leading-[1.2] text-ink">
-        {b.words.website}
-      </h3>
+      <StageHead n={2} name="Convert visitors">{b.words.website}</StageHead>
 
       <figure className="mt-5 flex min-w-0 flex-1 flex-col justify-between">
+        <SampleNote>{b.words.caption}</SampleNote>
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-inner border border-line-strong bg-bg">
           {/* Browser bar showing the business name, never a made-up web address */}
           <div className="flex min-w-0 items-center gap-2 border-b border-line bg-surface/80 px-3.5 py-2.5">
@@ -127,7 +121,7 @@ export default function Website({
               {/* beside a taller owner's screen, the choices share out the spare height */}
               <fieldset className="mt-4 flex min-w-0 flex-1 flex-col">
                 <legend className="sr-only">Choose one</legend>
-                <p aria-hidden="true" className="mb-2.5 font-mono text-[13px] font-medium tracking-[0.06em] text-champagne-ink uppercase">
+                <p aria-hidden="true" className="mb-2.5 text-[14px] font-medium text-ink">
                   Choose one
                 </p>
                 <div className="grid min-w-0 flex-1 gap-2.5">
@@ -235,8 +229,6 @@ export default function Website({
             </div>
           </div>
         </div>
-
-        <figcaption className="mt-4 text-[13.5px] text-slate">{b.words.caption}</figcaption>
       </figure>
     </article>
   );

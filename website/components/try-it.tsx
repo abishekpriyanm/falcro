@@ -1,31 +1,36 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { ArrowDown } from "lucide-react";
 import { services } from "@/lib/content";
-import { businesses, businessOf, counterOf, demoReducer, initialDemo, NAME_MAX, rowsOf, shownName } from "@/lib/demo";
+import { businesses, businessOf, counterOf, demoReducer, initialDemo, NAME_MAX, rowsOf, shownName, typedName } from "@/lib/demo";
 import { scrollToId, scrollToY } from "@/lib/scroll";
 import { useStill } from "@/lib/use-still";
-import { SERVICE_EVENT } from "./quote-form";
+import { SERVICE_EVENT, type ServiceChoice } from "./quote-form";
 import { RibbonMark } from "./ribbon-line";
 import { Sign } from "./try-it/business-art";
 import Found from "./try-it/found";
 import OrderDot from "./try-it/order-dot";
 import Owner from "./try-it/owner";
 import Website from "./try-it/website";
+import { Button } from "./ui/button";
 
 const MENU = 72; // px the menu covers at the top
 const PHONE_BAR = 100; // px the call and quote bar covers at the bottom of a phone, with room for a home indicator
 const ROOM = 16; // px left free above and below
 const clearArea = () => ({ top: MENU, bottom: window.innerHeight - (window.innerWidth < 640 ? PHONE_BAR : 0) });
 
-/* "Try it with your business": the visitor's name runs through three examples, and one order crosses from the
-   customer's side to the owner's. Rules and content: lib/demo.ts. Nothing typed here is stored or sent. */
+/* The live example: a sample business that works with nothing typed in, and takes the visitor's own name if they want.
+   One order crosses from the customer's side to the owner's. Rules and content: lib/demo.ts. Nothing typed here is stored or sent. */
 export default function TryIt() {
   const [state, act] = useReducer(demoReducer, initialDemo);
   const [riding, setRiding] = useState(false);
+  const [personal, setPersonal] = useState(false); // the name field is open
   const stages = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const sign = useRef<HTMLDivElement>(null);
+  const personalise = useRef<HTMLButtonElement>(null);
   const still = useStill();
   const b = businessOf(state);
   const name = shownName(state);
@@ -89,8 +94,15 @@ export default function TryIt() {
     if (travelling && still) act({ type: "arrive" });
   }, [travelling, still]);
 
+  const backToSample = () => {
+    act({ type: "name", value: "" });
+    flushSync(() => setPersonal(false));
+    personalise.current?.focus({ preventScroll: true });
+  };
+
   const chooseService = (id: string, byKeyboard: boolean) => {
-    window.dispatchEvent(new CustomEvent(SERVICE_EVENT, { detail: id }));
+    // only a name the visitor typed goes to the form, never the sample one
+    window.dispatchEvent(new CustomEvent<ServiceChoice>(SERVICE_EVENT, { detail: { service: id, business: typedName(state) || undefined } }));
     history.replaceState(null, "", `?service=${id}#quote`);
     scrollToId("quote-form"); // the form itself, so the chosen service is in sight
     // carry on typing in the form; not after a tap, which would open the phone's keyboard
@@ -103,56 +115,84 @@ export default function TryIt() {
       <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
         <div className="relative">
           <RibbonMark line="a" className="-top-4 -left-2.5 sm:-left-4" />
-          <div className="mx-auto max-w-[44rem] text-center">
-            <h2 id="try-h" className="text-[clamp(1.9rem,3.3vw,2.6rem)] leading-[1.1] text-ink">
-              See it with your own business.
-            </h2>
-            <p className="mt-3 text-[1.08rem] text-balance text-ink-soft">Type your business name and choose what you do. The examples below change to match.</p>
-          </div>
+          <div className="grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
+            <div>
+              <h2 id="try-h" className="max-w-[16ch] text-[clamp(2rem,4vw,3.25rem)] leading-[1.06] tracking-[-0.03em] text-ink">
+                See what your business could look like online.
+              </h2>
+              <p className="mt-4 max-w-[46ch] text-[1.08rem] text-ink-soft">
+                Explore a live example of how a business can attract customers, showcase its services and receive orders.
+              </p>
+              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Button asChild>
+                  <a href="#try-stages">
+                    Explore a sample business
+                    <ArrowDown className="size-4" strokeWidth={1.75} aria-hidden />
+                  </a>
+                </Button>
+                {personal ? null : (
+                  <Button ref={personalise} variant="secondary" aria-expanded={false} onClick={() => setPersonal(true)} className="cursor-pointer">
+                    Personalise it for my business
+                  </Button>
+                )}
+              </div>
+              {personal ? (
+                <div className="mt-6 grid max-w-[32rem] gap-2">
+                  <div className="flex items-center justify-between gap-4">
+                    <label htmlFor="try-name" className="text-[0.95rem] font-medium text-ink">
+                      Your business name
+                    </label>
+                    <button type="button" onClick={backToSample} className="min-h-11 cursor-pointer text-[0.95rem] text-ink underline decoration-champagne underline-offset-[0.3em] transition-colors hover:text-champagne-ink">
+                      Use the sample name
+                    </button>
+                  </div>
+                  <input
+                    ref={field}
+                    autoFocus
+                    id="try-name"
+                    type="text"
+                    autoComplete="organization"
+                    autoCapitalize="words"
+                    spellCheck={false}
+                    enterKeyHint="done"
+                    maxLength={NAME_MAX}
+                    placeholder={b.exampleName}
+                    aria-describedby="try-name-note"
+                    value={state.typed}
+                    onChange={(e) => act({ type: "name", value: e.target.value })}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
+                    }}
+                    className="h-14 w-full rounded-inner border border-slate/80 bg-raised px-4 text-[1.05rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)]"
+                  />
+                  <p id="try-name-note" className="text-[0.95rem] text-slate">
+                    It appears in every example below. We only see it if you send the quote form.
+                  </p>
+                </div>
+              ) : null}
+            </div>
 
-          <div className="mx-auto mt-10 grid max-w-[44rem] gap-5">
-            <div className="grid gap-2">
-              <label htmlFor="try-name" className="text-[0.95rem] font-medium text-ink">
-                Your business name
-              </label>
-              <input
-                ref={field}
-                id="try-name"
-                type="text"
-                autoComplete="organization"
-                autoCapitalize="words"
-                spellCheck={false}
-                enterKeyHint="done"
-                maxLength={NAME_MAX}
-                placeholder={b.exampleName}
-                value={state.typed}
-                onChange={(e) => act({ type: "name", value: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
-                }}
-                className="h-14 w-full rounded-inner border border-slate/80 bg-raised px-4 text-[1.05rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)]"
-              />
-              <div ref={sign} className="mt-3">
+            <div>
+              <div ref={sign}>
                 <Sign id={b.id} name={name} />
               </div>
+              <fieldset className="mt-5">
+                <legend className="text-[0.95rem] font-medium text-ink">Show me a</legend>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {businesses.map((x) => (
+                    <label key={x.id} className="cursor-pointer">
+                      <input type="radio" name="try-type" value={x.id} checked={x.id === b.id} onChange={() => act({ type: "business", id: x.id })} className="peer sr-only" />
+                      <span className="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] text-ink transition-colors duration-200 peer-checked:border-champagne peer-checked:bg-champagne peer-checked:font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink hover:border-ink/40">
+                        {x.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </div>
-            <fieldset>
-              <legend className="text-[0.95rem] font-medium text-ink">What you do</legend>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {businesses.map((x) => (
-                  <label key={x.id} className="cursor-pointer">
-                    <input type="radio" name="try-type" value={x.id} checked={x.id === b.id} onChange={() => act({ type: "business", id: x.id })} className="peer sr-only" />
-                    <span className="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] text-ink transition-colors duration-200 peer-checked:border-champagne peer-checked:bg-champagne peer-checked:font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink hover:border-ink/40">
-                      {x.label}
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <p className="mt-3 text-[0.95rem] text-slate">The items and numbers are samples.</p>
-            </fieldset>
           </div>
 
-          <div ref={stages} className="relative mt-14">
+          <div ref={stages} id="try-stages" className="relative mt-14 sm:mt-16">
             <Found b={b} name={name} />
             <RibbonMark line="a" className="-left-2.5 sm:-left-4" />
             <div className="relative mt-20 grid gap-20 lg:grid-cols-2 lg:gap-24">

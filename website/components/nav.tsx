@@ -22,8 +22,6 @@ import { scrollToId } from "@/lib/scroll";
 import { Button } from "./ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "./ui/sheet";
 
-export const OPEN_SERVICE_EVENT = "falcro:open-service";
-
 const serviceIcons: Record<string, LucideIcon> = {
   websites: AppWindow,
   apps: TabletSmartphone,
@@ -118,13 +116,10 @@ export default function Nav() {
   );
 
   // Phone menu links: close the sheet, then scroll once its scroll lock has lifted.
-  const go = (e: React.MouseEvent, target: string, service?: string) => {
+  const go = (e: React.MouseEvent, target: string) => {
     e.preventDefault();
     setMenuOpen(false);
-    setTimeout(() => {
-      if (service) window.dispatchEvent(new CustomEvent(OPEN_SERVICE_EVENT, { detail: service }));
-      else scrollToId(target);
-    }, 220);
+    setTimeout(() => scrollToId(target), 220);
   };
 
   useEffect(() => {
@@ -153,7 +148,7 @@ export default function Nav() {
       }
     };
     const onResize = () => {
-      if (!window.matchMedia("(min-width: 768px)").matches) {
+      if (!window.matchMedia("(min-width: 1024px)").matches) {
         closeImmediate();
       }
     };
@@ -185,7 +180,7 @@ export default function Nav() {
               opacity: 0,
               transition: reduce ? { duration: 0.01 } : { duration: 0.14, ease: PANEL_EASE },
             }}
-            className="fixed inset-0 top-[72px] z-30 hidden bg-ink/[0.04] md:block"
+            className="fixed inset-0 top-[72px] z-30 hidden bg-ink/[0.04] lg:block"
           />
         )}
       </AnimatePresence>
@@ -205,7 +200,7 @@ export default function Nav() {
         <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between gap-6 px-5 sm:px-8">
           <Logo />
 
-          <nav aria-label="Main" className="hidden md:block" onMouseLeave={() => setHovered(null)}>
+          <nav aria-label="Main" className="hidden lg:block" onMouseLeave={() => setHovered(null)}>
             <ul className="flex items-center gap-1">
               {nav.map((n) => {
                 if (n.href === "#services") {
@@ -306,7 +301,7 @@ export default function Nav() {
                                             onClick={(e) => {
                                               e.preventDefault();
                                               closeImmediate();
-                                              window.dispatchEvent(new CustomEvent(OPEN_SERVICE_EVENT, { detail: s.id }));
+                                              scrollToId(`svc-${s.id}`);
                                             }}
                                             className="group/row flex min-h-[64px] items-center gap-3.5 rounded-inner px-3 py-3 transition-colors duration-200 hover:bg-surface"
                                           >
@@ -373,7 +368,7 @@ export default function Nav() {
                       href={n.href}
                       onMouseEnter={() => setHovered(n.href)}
                       onFocus={() => setHovered(n.href)}
-                      className="relative block px-3.5 py-2 text-[0.94rem] text-ink-soft transition-colors duration-200 hover:text-ink"
+                      className="relative block px-3 py-2 text-[0.94rem] whitespace-nowrap xl:px-3.5 text-ink-soft transition-colors duration-200 hover:text-ink"
                     >
                       {n.label}
                       {hovered === n.href && (
@@ -390,7 +385,7 @@ export default function Nav() {
             </ul>
           </nav>
 
-          <div className="hidden items-center gap-2.5 md:flex">
+          <div className="hidden items-center gap-2.5 sm:ml-auto md:flex lg:ml-0">
             <Button asChild variant="secondary" size="sm" className="hidden h-11 px-5 lg:inline-flex">
               <a href={`tel:${company.phone.replace(/\s+/g, "")}`}>
                 <Phone className="size-4" strokeWidth={1.75} aria-hidden />
@@ -407,7 +402,7 @@ export default function Nav() {
 
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger ref={menuBtnRef} asChild>
-              <Button variant="secondary" size="icon" className="md:hidden" aria-label="Open menu">
+              <Button variant="secondary" size="icon" className="lg:hidden" aria-label="Open menu">
                 <Menu className="size-[18px]" strokeWidth={1.75} />
               </Button>
             </SheetTrigger>
@@ -453,7 +448,7 @@ export default function Nav() {
                 <ul className="mt-6 grid text-[0.95rem] text-ink-soft">
                   {services.map((s) => (
                     <li key={s.id}>
-                      <a href={`#svc-${s.id}`} onClick={(e) => go(e, "services", s.id)} className="flex min-h-11 items-center">
+                      <a href={`#svc-${s.id}`} onClick={(e) => go(e, `svc-${s.id}`)} className="flex min-h-11 items-center">
                         {s.name}
                       </a>
                     </li>

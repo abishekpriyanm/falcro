@@ -12,6 +12,7 @@
   --color-bg: #f7f1e6; /* cream ground */
   --color-surface: #f1e9da; /* alternate bands */
   --color-raised: #fdfaf4; /* cards, inputs */
+  --color-sand: #ecd9b5; /* the one deeper band; ink and ink-soft only on it, never small gold text */
   --color-ink: #16181b; /* headings, 15.8:1 */
   --color-ink-soft: #4d4940; /* body copy, 8:1 */
   --color-slate: #6a645a; /* secondary text, 5.2:1 */
@@ -107,19 +108,10 @@ html.lenis, html.lenis body { height: auto; }
 .intro-seen .rise-in { animation-delay: calc(var(--d, 400ms) * 0.4); }
 .rise-in { animation: word-in 700ms var(--ease-out-expo) both; animation-delay: var(--d, 400ms); }
 
-/* Border Beam: a 1px champagne arc travels the border once per hover */
-@property --beam-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
-.border-beam {
-  padding: 1px;
-  background: conic-gradient(from var(--beam-angle), transparent 0deg, transparent 280deg, rgb(198 139 64 / 0.9) 330deg, transparent 360deg) border-box;
-  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-}
-.group:hover .border-beam, .group:focus-within .border-beam { animation: beam-run 1.6s var(--ease-out-quart) 1 both; }
-@keyframes beam-run { from { --beam-angle: 0deg; } to { --beam-angle: 360deg; } }
-
-/* the label face: JetBrains Mono, small caps-style eyebrows */
-.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-champagne-ink); }
+/* questions: an answer opens softly where the browser can animate to a height of auto, and at once where it cannot */
+.faq { interpolate-size: allow-keywords; }
+.faq::details-content { block-size: 0; overflow: clip; transition: block-size 320ms var(--ease-out-quart), content-visibility 320ms allow-discrete; }
+.faq[open]::details-content { block-size: auto; }
 
 /* hero: a warm circular champagne aura behind the Möbius circle, and a cream pool under the words so they stay readable */
 .hero-haze {

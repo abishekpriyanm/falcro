@@ -7,11 +7,15 @@ Company site for Falcro Groups. Next.js (App Router) with static export, so it d
 npm install
 npm run dev      # http://localhost:3000
 npm run build    # static site in ./out
+npm test         # rules for the live example and the gold ribbon
 ```
 
 ## Editing content
-All copy lives in `lib/content.ts`. Lines marked `PLACEHOLDER` need real details before launch
-(business email, phone/WhatsApp, city, LinkedIn URL).
+All copy lives in `lib/content.ts`, except the live example's sample data, which is in `lib/demo.ts`.
+Lines marked `CLIENT` need real details before launch.
+
+**Adding a project:** put a screenshot in `public/work/` and add an entry to `projects` in `lib/content.ts`.
+The "Selected projects" section then appears after the live example, and the hero's second button links to it.
 
 Brand assets in `public/` were cut from the logo in the Notion workspace.
-Colors: cream #f9f4e1, bronze #b07a3a, gold #d9a957, charcoal #1d2326. Fonts: Jost (display), DM Sans (body).
+Colours are the tokens at the top of `app/globals.css`. Fonts: Plus Jakarta Sans (headings), Inter (text), JetBrains Mono (small labels).

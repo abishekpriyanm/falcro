@@ -1,9 +1,10 @@
 import { Globe, MapPin, Navigation, Phone, Search } from "lucide-react";
 import { initials, type Business } from "@/lib/demo";
 import { Motif } from "./business-art";
+import { SampleNote, StageHead } from "./stage-head";
 
 /*
-  Stage 1 ("Get found"): a phone-style local search result beside a matching visiting card and social post.
+  Stage 1 ("Get discovered"): a phone-style local search result beside a matching visiting card and social post.
   Names and initials update immediately without animation so typing feels direct.
 */
 export default function Found({ b, name }: { b: Business; name: string }) {
@@ -11,17 +12,10 @@ export default function Found({ b, name }: { b: Business; name: string }) {
 
   return (
     <article className="flex min-w-0 flex-col rounded-card border border-line bg-raised p-5 shadow-soft sm:p-6">
-      <div className="flex items-center gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full border border-champagne bg-champagne-wash/75 font-mono text-[13px] font-medium text-champagne-ink tabular">
-          1
-        </span>
-        <span className="eyebrow !text-[13px]">Get found</span>
-      </div>
-      <h3 className="mt-3 text-[clamp(1.3rem,2vw,1.65rem)] leading-[1.2] text-ink">
-        People nearby search. Your business is there.
-      </h3>
+      <StageHead n={1} name="Get discovered">People nearby search. Your business is there, and looks the same everywhere they see it.</StageHead>
 
       <figure className="mt-5 flex min-w-0 flex-1 flex-col justify-between">
+        <SampleNote>A local search, a visiting card and a social post. Not a real ranking: your position depends on your area and competition.</SampleNote>
         <div aria-hidden="true" className="grid min-w-0 gap-4 lg:grid-cols-[1.12fr_1fr] lg:items-stretch">
           {/* Phone-style local search result */}
           <div className="flex min-w-0 flex-col justify-between rounded-[20px] border border-line-strong bg-surface/70 p-3.5 sm:p-4">
@@ -112,10 +106,6 @@ export default function Found({ b, name }: { b: Business; name: string }) {
             </div>
           </div>
         </div>
-
-        <figcaption className="mt-4 text-[13.5px] text-slate">
-          Example. Your real position depends on your area and competition.
-        </figcaption>
       </figure>
     </article>
   );

@@ -25,10 +25,31 @@ export const company = {
 };
 
 export const nav = [
+  { label: "Live example", href: "#try" },
   { label: "Services", href: "#services" },
-  { label: "How we work", href: "#process" },
   { label: "Why Falcro", href: "#why" },
+  { label: "How we work", href: "#process" },
 ];
+
+export const hero = {
+  // one entry per line on wide screens; the last line is set in gold
+  headline: ["Your business", "deserves better", "digital experiences."],
+  text: "We build websites, applications and intelligent software that help businesses attract customers, simplify operations and grow.",
+};
+
+// CLIENT: real, finished projects only, with the customer's permission. Put the screenshot in public/work/ (1600 × 1000).
+// While this is empty the section is not on the page. With one or more, it appears after the live example and the
+// hero's second button becomes "Explore our work". Leave out `result`, `link` or `quote` rather than guess.
+export type Project = {
+  title: string;
+  image: string; // "/work/name.jpg"
+  problem: string;
+  solution: string;
+  result?: string;
+  link?: string;
+  quote?: { text: string; name: string; role: string };
+};
+export const projects: Project[] = [];
 
 export type Service = {
   id: string;
@@ -36,39 +57,9 @@ export type Service = {
   headline: string;
   points: string[];
   goodFor: string;
-  quoteLabel: string;
-  // the service's chapter in the page's story: where it helps along a customer's path to a business
-  story: { stage: string; title: string; body: string; goodFor: string };
 };
 
 export const services: Service[] = [
-  {
-    id: "seo",
-    name: "SEO optimization",
-    headline: "Show up when nearby customers search.",
-    points: [
-      "Your business listed on maps and local search, set up and improved.",
-      "Technical fixes so search engines can find, read and rank your site.",
-      "Pages written around what your customers search for.",
-      "A simple monthly report: how many people found you, called or clicked.",
-    ],
-    goodFor: "Local businesses, and any business whose website gets few visitors.",
-    quoteLabel: "Request an SEO quote",
-    story: { stage: "Get found", title: "A customer searches “cake shop near me”. You are the shop they find.", body: "Most customers start on their phone and choose from the first names they see. That list is where your business needs to be.", goodFor: "Local businesses, and any business whose website gets few visitors." },
-  },
-  {
-    id: "design",
-    name: "Design and branding",
-    headline: "Look professional everywhere people see you.",
-    points: [
-      "Logo and visiting cards.",
-      "Posters, banners and social media posts.",
-      "One consistent look, so people recognise and trust you.",
-    ],
-    goodFor: "New businesses, product launches, festival offers and events.",
-    quoteLabel: "Request a design quote",
-    story: { stage: "Look trusted", title: "They see the name, the board, the post. It feels like a place to trust.", body: "People decide in seconds whether a business looks reliable. When everything they see shares one look, that decision is easy.", goodFor: "New businesses, product launches, festival offers and events." },
-  },
   {
     id: "websites",
     name: "Websites",
@@ -79,8 +70,6 @@ export const services: Service[] = [
       "An easy control page, so you change prices, photos and offers yourself, with no tech skills needed.",
     ],
     goodFor: "Shops, startups and companies that need a new or better website.",
-    quoteLabel: "Request a website quote",
-    story: { stage: "Win the enquiry", title: "They open the website. One tap to call, message or order.", body: "This is the moment a visit becomes an enquiry, or the customer leaves. Your website makes the next step one tap away.", goodFor: "Shops, startups and companies that need a new or better website." },
   },
   {
     id: "apps",
@@ -93,8 +82,6 @@ export const services: Service[] = [
       "An easy control page to manage it all yourself.",
     ],
     goodFor: "Founders with an app idea, growing businesses and companies with several departments.",
-    quoteLabel: "Request an app quote",
-    story: { stage: "Run the business", title: "Orders come in. Stock, bills and staff stay in one place.", body: "As orders grow, notebooks and phone calls stop keeping up. Your customers get an app to order, and you get one system for everything behind the counter.", goodFor: "Founders with an app idea, growing businesses and companies with several departments." },
   },
   {
     id: "ai",
@@ -106,8 +93,29 @@ export const services: Service[] = [
       "Simple answers from your own data: what is selling, what is running low, what to reorder.",
     ],
     goodFor: "Busy teams that answer the same questions or handle the same paperwork every day.",
-    quoteLabel: "Request an AI quote",
-    story: { stage: "Hand off the repeat work", title: "The same questions answered day and night. The typing done for you.", body: "Customers message at all hours and the paperwork never stops. AI takes the work that repeats, so you and your staff spend the day on customers.", goodFor: "Busy teams that answer the same questions or handle the same paperwork every day." },
+  },
+  {
+    id: "design",
+    name: "Design and branding",
+    headline: "Look professional everywhere people see you.",
+    points: [
+      "Logo and visiting cards.",
+      "Posters, banners and social media posts.",
+      "One consistent look, so people recognise and trust you.",
+    ],
+    goodFor: "New businesses, product launches, festival offers and events.",
+  },
+  {
+    id: "seo",
+    name: "SEO optimization",
+    headline: "Show up when nearby customers search.",
+    points: [
+      "Your business listed on maps and local search, set up and improved.",
+      "Technical fixes so search engines can find, read and rank your site.",
+      "Pages written around what your customers search for.",
+      "A simple monthly report: how many people found you, called or clicked.",
+    ],
+    goodFor: "Local businesses, and any business whose website gets few visitors.",
   },
 ];
 
@@ -120,14 +128,53 @@ export const steps = [
   { name: "Support", body: "We stay available after launch for help and updates." },
 ];
 
-// Projects are left off the site until the team says which ones to show.
+// How the services work together, with one bakery as the running example. Plain example content, labelled on the page.
+export const growth: { stage: string; body: string; example: string; picture: { label: string; value: string }; services: string[] }[] = [
+  {
+    stage: "Get discovered",
+    body: "Help customers find and recognise the business.",
+    example: "Someone nearby searches for a cake shop. The bakery is on the map, and its board, cards and posts share one look.",
+    picture: { label: "cake shop near me", value: "Sunrise Bakery" },
+    services: ["seo", "design"],
+  },
+  {
+    stage: "Convert visitors",
+    body: "Turn interest into enquiries, bookings and sales.",
+    example: "They open the website, see the cakes and prices, and order one in a tap, at any hour.",
+    picture: { label: "Black forest, 1 kg", value: "Order sent" },
+    services: ["websites", "apps"],
+  },
+  {
+    stage: "Scale operations",
+    body: "Use software and automation to cut manual work.",
+    example: "Orders, stock and bills sit in one system. Questions that come after closing time still get an answer.",
+    picture: { label: "Butter, 2 kg left", value: "Time to reorder" },
+    services: ["apps", "ai"],
+  },
+];
 
+// Only what docs/services.md already promises. Add to this list once the team confirms more.
 export const reasons = [
-  { title: "End-to-end delivery", body: "Design, build, AI and search, one point of contact." },
-  { title: "A clear plan first", body: "Scope, cost and timeline agreed in writing." },
-  { title: "Built for your business", body: "Tailored tools, not generic templates." },
-  { title: "Quick and skilled", body: "We work fast and know the tools we build with." },
+  { title: "Cost in writing first", body: "You agree the scope, timeline and cost before any work begins." },
+  { title: "See it before we build it", body: "You see the look and layout first, while changes are still easy." },
+  { title: "Change it yourself", body: "Update prices, photos and offers from an easy control page." },
+  { title: "Help after launch", body: "We stay available for help and updates once you are live." },
+];
+
+// CLIENT: who owns the code and domain is left out until the team confirms the answer.
+export const faqs = [
+  { q: "How much does it cost?", a: "It depends on what you need. Tell us about it and we send the scope, features, timeline and cost in writing. The quote is free." },
+  { q: "How long will it take?", a: "That depends on the size of the work. We agree a timeline with you in the plan, before work begins." },
+  { q: "Can I update the website myself?", a: "Yes. You get an easy control page to change prices, photos and offers, with no tech skills needed." },
+  { q: "What happens after launch?", a: "We stay available for help and updates." },
+  { q: "Can I hire you for just one thing?", a: "Yes. Choose one service, or combine several." },
+];
+
+export const nextSteps = [
+  "We read your request and reply, usually within a working day.",
+  "We talk through what you need.",
+  "You get the scope, timeline and cost in writing. Then you decide.",
 ];
 
 // the facts strip under the hero: checkable, no counts
-export const facts = ["Registered MSME (Udyam)", "Founded 2026 in Chennai", "Support after launch"];
+export const facts = ["Registered MSME", "Based in Chennai", "Cost agreed in writing", "Support after launch"];

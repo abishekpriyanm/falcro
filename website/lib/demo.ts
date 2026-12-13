@@ -26,13 +26,13 @@ const ordering: Business["words"] = {
   website: "They open your website and order in one tap.",
   owner: "Every order reaches your screen straight away.",
   waiting: "Send an order in step 2 and watch it arrive here.",
-  caption: "Example website. No real order is placed.",
+  caption: "The kind of website we build. No real order is placed.",
 };
 const booking: Business["words"] = {
   website: "They open your website and book in one tap.",
   owner: "Every booking reaches your screen straight away.",
   waiting: "Book in step 2 and watch it arrive here.",
-  caption: "Example website. No real booking is made.",
+  caption: "The kind of website we build. No real booking is made.",
 };
 
 export const NAME_MAX = 32;

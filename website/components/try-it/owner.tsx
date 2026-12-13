@@ -5,9 +5,10 @@ import { Sparkles } from "lucide-react";
 import type { Business, Row } from "@/lib/demo";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
+import { SampleNote, StageHead } from "./stage-head";
 
 /*
-  Stage 3 ("Run the business"): the owner's list, live counter, and prepared example answers.
+  Stage 3 ("Scale operations"): the owner's list, live counter, and prepared example answers.
   #try-owner marks the card for scroll/visibility; #try-owner-list marks the list; #try-order-to marks the heading where the order dot lands.
 */
 export default function Owner({
@@ -32,17 +33,10 @@ export default function Owner({
 
   return (
     <article id="try-owner" className="flex min-w-0 flex-col rounded-card border border-line bg-raised p-5 shadow-soft sm:p-6">
-      <div className="flex items-center gap-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full border border-champagne bg-champagne-wash/75 font-mono text-[13px] font-medium text-champagne-ink tabular">
-          3
-        </span>
-        <span className="eyebrow !text-[13px]">Run the business</span>
-      </div>
-      <h3 className="mt-3 text-[clamp(1.3rem,2vw,1.65rem)] leading-[1.2] text-ink">
-        {b.words.owner}
-      </h3>
+      <StageHead n={3} name="Scale operations">{b.words.owner}</StageHead>
 
       <figure className="mt-5 flex min-w-0 flex-1 flex-col justify-between">
+        <SampleNote>The owner's own screen. The names and numbers are invented.</SampleNote>
         <div className="flex min-w-0 flex-1 flex-col gap-3.5 rounded-inner border border-line-strong bg-bg p-4 sm:p-5">
           {/* Business header & live counter */}
           <div className="min-w-0 space-y-2">
@@ -157,7 +151,7 @@ export default function Owner({
               >
                 <Sparkles className="size-3.5" strokeWidth={2} />
               </span>
-              <span className="font-mono text-[13px] font-medium tracking-[0.06em] text-champagne-ink uppercase">
+              <span className="text-[14px] font-medium text-ink">
                 Example answers
               </span>
             </div>
@@ -196,8 +190,6 @@ export default function Owner({
             </div>
           </div>
         </div>
-
-        <figcaption className="mt-4 text-[13.5px] text-slate">Example screen, with invented names and numbers.</figcaption>
       </figure>
     </article>
   );
