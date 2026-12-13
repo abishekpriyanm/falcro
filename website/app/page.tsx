@@ -145,7 +145,7 @@ export default function Home() {
 
         {/* WHAT WE DO, as one story: a customer finds a bakery, trusts it, gets in touch, orders, and the owner runs it.
             Each service is a chapter at the moment it helps. */}
-        <section id="services" aria-labelledby="services-h" className="scroll-mt-16 pt-24 pb-8 sm:pt-32">
+        <section id="services" aria-labelledby="services-h" className="pt-24 pb-8 sm:pt-32">
           <Container>
             <SectionHead
               id="services-h"
@@ -158,7 +158,7 @@ export default function Home() {
         </section>
 
         {/* HOW WE WORK */}
-        <section id="process" aria-labelledby="process-h" className="scroll-mt-16 py-16 sm:py-20">
+        <section id="process" aria-labelledby="process-h" className="py-16 sm:py-20">
           <Container>
             <SectionHead
               id="process-h"
@@ -173,7 +173,7 @@ export default function Home() {
         {/* PROJECTS: left out until the team says which projects to show. */}
 
         {/* WHY US */}
-        <section id="why" aria-labelledby="why-h" className="scroll-mt-16 py-20 sm:py-24">
+        <section id="why" aria-labelledby="why-h" className="py-20 sm:py-24">
           <Container>
             <SectionHead id="why-h" eyebrow={navLabel("#why")} title="What you can count on" />
             <Reveal className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -189,7 +189,7 @@ export default function Home() {
         </section>
 
         {/* FREE QUOTE */}
-        <section id="quote" aria-labelledby="quote-h" className="scroll-mt-16 py-20 sm:py-28">
+        <section id="quote" aria-labelledby="quote-h" className="py-20 sm:py-28">
           <Container>
             <div className="grid gap-12 lg:grid-cols-12 lg:gap-8">
               <div className="lg:col-span-5 lg:self-center">

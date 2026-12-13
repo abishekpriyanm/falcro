@@ -98,7 +98,7 @@ export default function TryIt() {
   };
 
   return (
-    <section id="try" aria-labelledby="try-h" className="relative scroll-mt-16 pt-24 pb-16 sm:pt-32">
+    <section id="try" aria-labelledby="try-h" className="relative pt-24 pb-16 sm:pt-32">
       <RibbonMark line="a" className="top-0 left-1/2" />
       <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
         <div className="relative">

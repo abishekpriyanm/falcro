@@ -40,7 +40,7 @@ function QuoteLink({ s }: { s: Service }) {
 function Chapter({ s, i }: { s: Service; i: number }) {
   const Picture = vignettes[s.id];
   return (
-    <article id={`svc-${s.id}`} aria-labelledby={`svc-${s.id}-h`} className="scroll-mt-28 border-t border-line py-14 first:border-t-0 first:pt-0 sm:py-16">
+    <article id={`svc-${s.id}`} aria-labelledby={`svc-${s.id}-h`} className="border-t border-line py-14 first:border-t-0 first:pt-0 sm:py-16">
       {/* below xl: scene, picture, what you get, stacked. xl: scene beside picture, the box across the full width under both. */}
       <Reveal className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)] xl:items-center xl:gap-x-14 xl:gap-y-8">
         <div>
