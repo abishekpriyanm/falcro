@@ -200,10 +200,7 @@ export default function Website({
                     ref={confirmRef}
                     id="try-order-from"
                     tabIndex={-1}
-                    className={cn(
-                      "flex h-12 items-center justify-between gap-2 rounded-inner border border-champagne bg-champagne-wash pr-1 pl-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
-                      !waiting && "lg:h-[118px] lg:pr-4 lg:pl-5", // both rows and the gap between them
-                    )}
+                    className="flex h-12 items-center justify-between gap-2 rounded-inner border border-champagne bg-champagne-wash pr-1 pl-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   >
                     <span className="inline-flex items-center gap-2 text-[14.5px] font-medium text-ink">
                       <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-full bg-champagne text-ink">
@@ -223,6 +220,13 @@ export default function Website({
                     <span>See it on the owner&apos;s screen</span>
                     <ArrowDown className="size-4 shrink-0" strokeWidth={2} aria-hidden="true" />
                   </button>
+                  {/* side by side with the owner's screen, there is nowhere to go: a line in the button's place */}
+                  {!waiting ? (
+                    <p className="hidden h-[58px] items-center justify-center gap-2 text-[14px] text-ink-soft lg:flex">
+                      Now on the owner&apos;s screen
+                      <ArrowRight className="size-4 shrink-0 text-champagne-ink" strokeWidth={1.75} aria-hidden="true" />
+                    </p>
+                  ) : null}
                 </>
               )}
             </div>
