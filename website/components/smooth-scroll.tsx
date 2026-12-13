@@ -23,13 +23,25 @@ export default function SmoothScroll() {
 
     // Plain links to a place on this page scroll smoothly too. Not with Lenis's own "anchors" option: that also scrolls
     // for links that already scroll in code, and the two scrolls together can stop in the wrong place.
+    let clickedAt = -Infinity;
     const onClick = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = (e.target as Element).closest?.<HTMLAnchorElement>("a[href*='#']");
-      if (link && link.host === location.host && link.pathname === location.pathname) scrollToId(decodeURIComponent(link.hash.slice(1)));
+      if (!link || link.host !== location.host || link.pathname !== location.pathname) return;
+      clickedAt = performance.now();
+      scrollToId(decodeURIComponent(link.hash.slice(1)));
+    };
+    // Back or Forward ends any glide, and the browser then puts the page where it belongs. A plain link fires this
+    // event too, straight after its click, and must keep its glide.
+    const onPopState = () => {
+      if (performance.now() - clickedAt < 100) return;
+      lenis.stop();
+      lenis.start();
     };
     window.addEventListener("click", onClick);
+    window.addEventListener("popstate", onPopState);
     return () => {
+      window.removeEventListener("popstate", onPopState);
       window.removeEventListener("click", onClick);
       cancelAnimationFrame(raf);
       lenis.destroy();

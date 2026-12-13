@@ -39,16 +39,16 @@ export default function MobileBar() {
       animate={{ y: show ? 0 : 24, opacity: show ? 1 : 0 }}
       transition={reduce ? { duration: 0.01 } : { duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
       style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))", pointerEvents: show ? "auto" : "none" }}
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg px-4 pt-3 shadow-[0_-10px_30px_-18px_rgb(22_24_27/0.25)] sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg px-4 pt-3 max-[359px]:px-3 shadow-[0_-10px_30px_-18px_rgb(22_24_27/0.25)] sm:hidden"
     >
       <div className="grid grid-cols-[auto_1fr] gap-2.5">
-        <Button asChild variant="secondary" size="md" className="px-5">
+        <Button asChild variant="secondary" size="md" className="px-5 max-[359px]:px-3.5">
           <a href={`tel:${company.phone.replace(/\s+/g, "")}`}>
             <Phone className="size-4" strokeWidth={1.75} aria-hidden />
             Call us
           </a>
         </Button>
-        <Button asChild size="md">
+        <Button asChild size="md" className="max-[359px]:px-3">
           <a
             href="#quote"
             onClick={(e) => {

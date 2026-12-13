@@ -19,3 +19,10 @@ export function scrollToId(id: string) {
     el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }
 }
+
+// The same to an exact place, in px from the top of the page. The browser's own smooth scroll must not be used while
+// Lenis runs: if the page is still gliding from the mouse wheel, Lenis overrides it on every frame.
+export function scrollToY(y: number) {
+  if (lenis) lenis.scrollTo(y);
+  else window.scrollTo({ top: y, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+}

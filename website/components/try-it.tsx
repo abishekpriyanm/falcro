@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { services } from "@/lib/content";
 import { businesses, businessOf, counterOf, demoReducer, initialDemo, NAME_MAX, rowsOf, shownName } from "@/lib/demo";
-import { scrollToId } from "@/lib/scroll";
+import { scrollToId, scrollToY } from "@/lib/scroll";
 import { useStill } from "@/lib/use-still";
 import { SERVICE_EVENT } from "./quote-form";
 import { RibbonMark } from "./ribbon-line";
@@ -58,14 +58,14 @@ export default function TryIt() {
     };
   }, [state.phase]);
 
-  // Go to the owner's card if its list then fits on the screen, or else to the list itself. Measured here rather than
-  // with scrollToId, which stops lower down: on a short screen every pixel counts.
+  // Go to the owner's card if its list then fits on the screen, or else to the list itself. Worked out here rather than
+  // with scrollToId, because the list must also end above the phone bar.
   const seeOwner = () => {
     const topOf = (id: string) => document.getElementById(id)!.getBoundingClientRect().top;
     const list = document.getElementById("try-owner-list")!.getBoundingClientRect();
     const { top, bottom } = clearArea();
     const fits = list.bottom - topOf("try-owner") + 2 * ROOM <= bottom - top;
-    window.scrollBy({ top: topOf(fits ? "try-owner" : "try-order-to") - top - ROOM, behavior: still ? "instant" : "smooth" });
+    scrollToY(window.scrollY + topOf(fits ? "try-owner" : "try-order-to") - top - ROOM);
   };
 
   // A phone's keyboard opens over the sign under the field: move up just enough to see the name on it, with the field
@@ -158,7 +158,7 @@ export default function TryIt() {
             <div className="relative mt-20 grid gap-20 lg:grid-cols-2 lg:gap-24">
               <RibbonMark line="a" className="top-0 -left-2.5 sm:-left-4 lg:left-1/2" />
               <RibbonMark line="a" id="try-order-rail" className="bottom-0 -left-2.5 sm:-left-4 lg:left-1/2" />
-              <Website b={b} name={name} item={state.item} sent={state.phase !== "idle"} waiting={state.phase === "sent" && !riding} onItem={(index) => act({ type: "item", index })} onSend={() => act({ type: "send" })} onSee={seeOwner} onReset={() => act({ type: "reset" })} />
+              <Website b={b} name={name} item={state.item} sent={state.phase !== "idle"} waiting={state.phase === "sent" && !riding} arrived={state.phase === "arrived"} onItem={(index) => act({ type: "item", index })} onSend={() => act({ type: "send" })} onSee={seeOwner} onReset={() => act({ type: "reset" })} />
               <Owner b={b} name={name} rows={rowsOf(state)} count={counterOf(state)} arrived={state.phase === "arrived"} question={state.question} onAsk={(index) => act({ type: "ask", index })} />
             </div>
             {travelling && !still ? <OrderDot within={stages} from="try-order-from" rail="try-order-rail" to="try-order-to" onLanded={() => act({ type: "arrive" })} /> : null}

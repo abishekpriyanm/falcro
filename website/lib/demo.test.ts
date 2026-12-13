@@ -72,13 +72,13 @@ test("every type has its own words: people order, or book a visit", () => {
       book
         ? {
             website: "They open your website and book in one tap.",
-            owner: "Every booking reaches your screen at once.",
+            owner: "Every booking reaches your screen straight away.",
             waiting: "Book in step 2 and watch it arrive here.",
             caption: "Example website. No real booking is made.",
           }
         : {
             website: "They open your website and order in one tap.",
-            owner: "Every order reaches your screen at once.",
+            owner: "Every order reaches your screen straight away.",
             waiting: "Send an order in step 2 and watch it arrive here.",
             caption: "Example website. No real order is placed.",
           },

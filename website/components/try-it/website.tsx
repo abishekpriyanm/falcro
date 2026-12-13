@@ -23,6 +23,7 @@ export default function Website({
   item,
   sent,
   waiting,
+  arrived,
   onItem,
   onSend,
   onSee,
@@ -33,6 +34,7 @@ export default function Website({
   item: number;
   sent: boolean;
   waiting: boolean; // sent, but the owner's list is not in sight yet
+  arrived: boolean;
   onItem: (i: number) => void;
   onSend: () => void;
   onSee: () => void;
@@ -173,14 +175,15 @@ export default function Website({
               </fieldset>
             </div>
 
-            <div className="grid min-w-0 gap-3 pt-1">
+            <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 pt-1">
               {!sent ? (
                 <>
                   <div className="flex h-12 items-center justify-between gap-3 rounded-inner border border-line bg-surface/65 px-3.5 text-[13.5px]">
                     <span className="text-ink-soft">Selected</span>
-                    <span className="truncate font-medium text-ink tabular">
-                      {selected.name}
-                      {selected.price ? ` · ${selected.price}` : ""}
+                    {/* on a very narrow phone the name is shortened, never the price */}
+                    <span className="flex min-w-0 font-medium text-ink tabular">
+                      <span className="truncate">{selected.name}</span>
+                      {selected.price ? <span className="shrink-0 whitespace-pre"> · {selected.price}</span> : null}
                     </span>
                   </div>
                   <button
@@ -223,7 +226,7 @@ export default function Website({
                   {/* side by side with the owner's screen, there is nowhere to go: a line in the button's place */}
                   {!waiting ? (
                     <p className="hidden h-[58px] items-center justify-center gap-2 text-[14px] text-ink-soft lg:flex">
-                      Now on the owner&apos;s screen
+                      {arrived ? "Now on the owner's screen" : "On its way"}
                       <ArrowRight className="size-4 shrink-0 text-champagne-ink" strokeWidth={1.75} aria-hidden="true" />
                     </p>
                   ) : null}

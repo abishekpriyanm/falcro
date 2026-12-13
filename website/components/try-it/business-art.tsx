@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { motion } from "motion/react";
 import type { BusinessId } from "@/lib/demo";
 import { useStill } from "@/lib/use-still";
@@ -385,6 +386,10 @@ const boardStyles: Record<BusinessId, string> = {
 
 export function Sign({ id, name }: { id: BusinessId; name: string }) {
   const still = useStill();
+  // the first drawing is simply there, with scripts off too; only a change of business fades in
+  const [seen, setSeen] = useState({ id, changed: false });
+  if (seen.id !== id) setSeen({ id, changed: true });
+  const from = still || !seen.changed ? false : { opacity: 0.35 };
 
   return (
     <div
@@ -393,7 +398,7 @@ export function Sign({ id, name }: { id: BusinessId; name: string }) {
     >
       <motion.div
         key={`roof-${id}`}
-        initial={still ? false : { opacity: 0.35 }}
+        initial={from}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       >
@@ -415,7 +420,7 @@ export function Sign({ id, name }: { id: BusinessId; name: string }) {
               <span className="absolute right-1.5 bottom-1.5 size-1 rounded-full bg-champagne" />
             </>
           ) : null}
-          <p className="font-display text-[14.5px] leading-[1.2] font-bold tracking-[-0.015em] break-words sm:text-[17px]">
+          <p className="min-w-0 font-display text-[14.5px] leading-[1.2] font-bold tracking-[-0.015em] [overflow-wrap:anywhere] sm:text-[17px]">
             {name}
           </p>
         </div>
@@ -423,7 +428,7 @@ export function Sign({ id, name }: { id: BusinessId; name: string }) {
 
       <motion.div
         key={`lower-${id}`}
-        initial={still ? false : { opacity: 0.35 }}
+        initial={from}
         animate={{ opacity: 1 }}
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
       >

@@ -24,13 +24,13 @@ export type Business = {
 // People order from a shop, but book a visit at a clinic or a school.
 const ordering: Business["words"] = {
   website: "They open your website and order in one tap.",
-  owner: "Every order reaches your screen at once.",
+  owner: "Every order reaches your screen straight away.",
   waiting: "Send an order in step 2 and watch it arrive here.",
   caption: "Example website. No real order is placed.",
 };
 const booking: Business["words"] = {
   website: "They open your website and book in one tap.",
-  owner: "Every booking reaches your screen at once.",
+  owner: "Every booking reaches your screen straight away.",
   waiting: "Book in step 2 and watch it arrive here.",
   caption: "Example website. No real booking is made.",
 };
