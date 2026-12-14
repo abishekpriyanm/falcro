@@ -1,0 +1,308 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import {
+  clamp01,
+  CONVEYOR_SPACING_RAD,
+  DEFAULT_VIEW,
+  ELLIPSE_RX,
+  ELLIPSE_RY,
+  HALF_THICKNESS,
+  HALF_WIDTH,
+  mix,
+  publishBeltPose,
+  RAIL_HALF_THICKNESS,
+  RAIL_HALF_WIDTH,
+  smootherstep,
+  TAU,
+  type MobiusPose,
+} from "@/lib/ribbon";
+import HeroRibbon from "./hero-ribbon";
+
+const GLIDE_START = 0.1;
+const GLIDE_END = 0.9;
+
+/*
+  Persistent full-viewport WebGL2 stage for the Möbius sculpture.
+  - Hero (scrollY = 0): wide, bold, uncut architectural oval filling the viewport between <Nav> and Facts strip.
+  - Morph (#top -> #work): pivots smoothly backward into a STATIONARY horizontal stadium Möbius conveyor belt.
+  - Showcase (#work): the Möbius frame stays completely still (rotY = 0); only its brushed-bronze surface ribs,
+    edge sheen, and project cards glide smoothly along loop parameter u inside the belt's broad flat width.
+  - Exit: coils gently inward and dissolves into cream past #work, pausing rAF to save GPU.
+*/
+export default function MobiusStage() {
+  const hazeRef = useRef<HTMLDivElement>(null);
+  const wakeRibbonRef = useRef<(() => void) | null>(null);
+  const poseRef = useRef<MobiusPose>({
+    morph: 0,
+    exit: 0,
+    beltPos: 0,
+    beltOffset: 0,
+    rotY: DEFAULT_VIEW.rotY,
+    ellipseRx: ELLIPSE_RX,
+    ellipseRy: ELLIPSE_RY,
+    halfWidth: HALF_WIDTH,
+    halfThick: HALF_THICKNESS,
+    planeTilt: 0,
+    camTiltX: DEFAULT_VIEW.rotX,
+    camTiltZ: 0,
+    centerX: 720,
+    centerY: 430,
+    pxScale: 300,
+    cardHeightPx: 340,
+    cardWidthPx: 450,
+    filamentS: 0,
+    active: true,
+    isDesktop: true,
+    projectCount: 3,
+  });
+
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const target: MobiusPose = { ...poseRef.current };
+    let raf = 0;
+    let last = 0;
+
+    const measureTarget = () => {
+      const vpW = window.innerWidth;
+      const vpH = window.innerHeight;
+      const isDesktop = vpW >= 768;
+      const isPhone = vpW < 640;
+
+      const heroEl = document.getElementById("top");
+      const workEl = document.getElementById("work");
+      const countAttr = workEl?.getAttribute("data-belt-count");
+      const projectCount = Math.max(1, countAttr ? Number(countAttr) || 3 : 3);
+
+      // Safe hero box strictly between sticky navbar (72px) and facts divider so zero edge clips
+      const heroRect = heroEl?.getBoundingClientRect();
+      const navH = 72;
+      const padY = isDesktop ? 10 : 12;
+      const padX = isDesktop ? 22 : 16;
+      const visibleHeroH = heroRect
+        ? Math.min(heroRect.height, vpH - navH - (isDesktop ? 52 : 52))
+        : vpH - navH - 52;
+      const safeH = Math.max(220, visibleHeroH - padY * 2);
+      const safeW = Math.max(240, vpW - padX * 2);
+
+      // Desktop/tablet: monumental wide oval framing headline (a touch larger). Phone: clean uncut crown above headline.
+      const baseScaleY = (safeH * 0.5) / 1.11;
+      const desiredHalfW = isDesktop ? Math.min(safeW * 0.49, safeH * 1.02) : safeW * 0.46;
+      const heroRx = isPhone
+        ? 1.42
+        : isDesktop
+          ? Math.max(1.28, Math.min(2.16, desiredHalfW / Math.max(120, baseScaleY) - 0.15))
+          : 1.38;
+      const heroPxScale = isPhone
+        ? Math.min(96, (safeW * 0.45) / (heroRx + 0.18))
+        : Math.min(baseScaleY, (safeW * 0.5) / (heroRx + 0.17));
+      const heroCx = vpW * 0.5;
+      const heroCy = isPhone
+        ? (heroRect ? heroRect.top : navH) + 126
+        : heroRect
+          ? heroRect.top + heroRect.height * 0.5
+          : navH + visibleHeroH * 0.5;
+
+      // Slightly larger project cards packed tighter along the golden conveyor width
+      const cardWidthPx = Math.round(Math.max(310, Math.min(548, vpW * 0.375)));
+      const cardHeightPx = Math.round(Math.max(280, Math.min(402, cardWidthPx * 0.54 + 108)));
+
+      target.isDesktop = isDesktop;
+      target.projectCount = projectCount;
+      target.cardWidthPx = cardWidthPx;
+      target.cardHeightPx = cardHeightPx;
+
+      // On reduced-motion OR mobile (< 768px), keep the hero Mobius crisp in the hero and exit cleanly before #work
+      if (reduce || !isDesktop || !workEl) {
+        const heroExit = heroRect ? smootherstep(vpH * 0.55, vpH * 0.08, heroRect.bottom) : 0;
+        target.morph = 0;
+        target.exit = heroExit;
+        target.beltPos = 0;
+        target.beltOffset = 0;
+        target.rotY = DEFAULT_VIEW.rotY;
+        target.ellipseRx = heroRx;
+        target.ellipseRy = ELLIPSE_RY;
+        target.halfWidth = HALF_WIDTH;
+        target.halfThick = HALF_THICKNESS;
+        target.planeTilt = 0;
+        target.camTiltX = DEFAULT_VIEW.rotX;
+        target.camTiltZ = 0;
+        target.centerX = heroCx;
+        target.centerY = heroCy;
+        target.pxScale = heroPxScale;
+        target.filamentS = 0;
+        target.active = heroExit < 0.996;
+        return;
+      }
+
+      const workRect = workEl.getBoundingClientRect();
+      const workTop = workRect.top;
+      const workBottom = workRect.bottom;
+      const workH = workRect.height;
+
+      // Hold the hero oval intact as copy exits, then morph cleanly into the horizontal belt right as #work arrives
+      const morphRaw = smootherstep(vpH * 0.72, vpH * 0.02, workTop);
+
+      const trackSpan = Math.max(1, workH - vpH);
+      const trackProgress = clamp01(-workTop / trackSpan);
+
+      // Gentle magnetic detent easing: slows to 0.28x over each project center, sweeps swiftly between them
+      const maxIdx = Math.max(0, projectCount - 1);
+      const beltProgress = clamp01((trackProgress - GLIDE_START) / (GLIDE_END - GLIDE_START));
+      const rawPos = beltProgress * maxIdx;
+      const beltPos = maxIdx > 0 ? Math.max(0, Math.min(maxIdx, rawPos - 0.115 * Math.sin(rawPos * TAU))) : 0;
+
+      // Clean decisive exit right as #work unpins so #try slides in spotless
+      const exitRaw = smootherstep(vpH * 0.98, vpH * 0.58, workBottom);
+
+      // Stationary horizontal stadium conveyor sized a touch bigger to cradle the larger cards with crisp gold lips
+      const beltPxScale = Math.max(206, Math.min(282, vpH * 0.31));
+      const beltRz = 0.78;
+      const camTiltXConveyor = 0.25;
+      const frontZ = beltRz * 0.889 * Math.cos(camTiltXConveyor);
+      const perspFront = DEFAULT_VIEW.distance / Math.max(0.4, DEFAULT_VIEW.distance - frontZ);
+
+      const lipPaddingPx = 68;
+      const beltHalfWidth = Math.max(0.56, Math.min(0.86, ((cardHeightPx + lipPaddingPx) * 0.5) / (beltPxScale * perspFront)));
+      const beltHalfThick = RAIL_HALF_THICKNESS;
+
+      // Stretch the single main conveyor belt edge-to-edge past BOTH sides of the screen
+      const beltRxFull = Math.max(2.6, Math.min(3.9, (vpW * 0.64) / beltPxScale));
+      const beltRx = beltRxFull * (1 - exitRaw * 0.22);
+
+      // Center the single sculptural golden belt balanced cleanly between header and minimal bottom track
+      const frontDropPx = beltRz * 0.889 * Math.sin(camTiltXConveyor) * beltPxScale * perspFront;
+      const workCenterY = vpH * 0.535 - frontDropPx;
+
+      // Key constraint: the Möbius loop itself stays STILL (rotY -> 0); beltOffset carries surface & cards along u
+      const beltOffset = beltPos * CONVEYOR_SPACING_RAD + exitRaw * 0.25;
+
+      target.morph = morphRaw;
+      target.exit = exitRaw;
+      target.beltPos = beltPos;
+      target.beltOffset = beltOffset;
+      target.rotY = mix(DEFAULT_VIEW.rotY, 0, morphRaw);
+      target.ellipseRx = mix(heroRx, beltRx, morphRaw);
+      target.ellipseRy = mix(ELLIPSE_RY, beltRz, morphRaw);
+      target.halfWidth = mix(HALF_WIDTH, Math.min(RAIL_HALF_WIDTH + 0.16, beltHalfWidth), morphRaw);
+      target.halfThick = mix(HALF_THICKNESS, beltHalfThick, morphRaw);
+      target.planeTilt = (-Math.PI * 0.5) * morphRaw;
+      target.camTiltX = mix(DEFAULT_VIEW.rotX, camTiltXConveyor, morphRaw);
+      target.camTiltZ = Math.sin(morphRaw * Math.PI) * 0.04;
+      target.centerX = heroCx;
+      target.centerY = mix(heroCy, workCenterY, morphRaw) + exitRaw * 24;
+      target.pxScale = mix(heroPxScale, beltPxScale, morphRaw);
+      target.filamentS = trackProgress * Math.PI * 4.0;
+      target.active = exitRaw < 0.996;
+    };
+
+    const applyHaze = () => {
+      if (!hazeRef.current) return;
+      const p = poseRef.current;
+      const opacity = clamp01((1 - p.morph * 0.78) * (1 - p.exit));
+      hazeRef.current.style.opacity = opacity.toFixed(3);
+      hazeRef.current.style.transform = `translate3d(0, ${(p.centerY - window.innerHeight * 0.5).toFixed(1)}px, 0)`;
+    };
+
+    const step = (now: number) => {
+      const dt = last ? Math.min(64, now - last) : 16;
+      last = now;
+      // Crisp tight tracking (zero rubbery double-lag with Lenis while staying butter-smooth on wheel steps)
+      const k = reduce ? 1 : 1 - Math.exp(-(dt * 0.001) * 19.0);
+      const cur = poseRef.current;
+
+      cur.morph += (target.morph - cur.morph) * k;
+      cur.exit += (target.exit - cur.exit) * k;
+      cur.beltPos += (target.beltPos - cur.beltPos) * k;
+      cur.beltOffset += (target.beltOffset - cur.beltOffset) * k;
+      cur.rotY += (target.rotY - cur.rotY) * k;
+      cur.ellipseRx += (target.ellipseRx - cur.ellipseRx) * k;
+      cur.ellipseRy += (target.ellipseRy - cur.ellipseRy) * k;
+      cur.halfWidth += (target.halfWidth - cur.halfWidth) * k;
+      cur.halfThick += (target.halfThick - cur.halfThick) * k;
+      cur.planeTilt += (target.planeTilt - cur.planeTilt) * k;
+      cur.camTiltX += (target.camTiltX - cur.camTiltX) * k;
+      cur.camTiltZ += (target.camTiltZ - cur.camTiltZ) * k;
+      cur.centerX += (target.centerX - cur.centerX) * k;
+      cur.centerY += (target.centerY - cur.centerY) * k;
+      cur.pxScale += (target.pxScale - cur.pxScale) * k;
+      cur.filamentS += (target.filamentS - cur.filamentS) * k;
+      cur.cardWidthPx = target.cardWidthPx;
+      cur.cardHeightPx = target.cardHeightPx;
+      cur.isDesktop = target.isDesktop;
+      cur.projectCount = target.projectCount;
+
+      const settled =
+        Math.abs(target.morph - cur.morph) < 0.0007 &&
+        Math.abs(target.exit - cur.exit) < 0.0007 &&
+        Math.abs(target.beltPos - cur.beltPos) < 0.0007 &&
+        Math.abs(target.beltOffset - cur.beltOffset) < 0.0007 &&
+        Math.abs(target.centerY - cur.centerY) < 0.2 &&
+        Math.abs(target.pxScale - cur.pxScale) < 0.2 &&
+        Math.abs(target.ellipseRx - cur.ellipseRx) < 0.001;
+
+      cur.active = target.active || cur.exit < 0.992;
+      applyHaze();
+      publishBeltPose(cur);
+
+      if (cur.active) {
+        wakeRibbonRef.current?.();
+      }
+
+      if (settled) {
+        Object.assign(cur, target);
+        applyHaze();
+        publishBeltPose(cur);
+        raf = 0;
+        last = 0;
+        return;
+      }
+
+      raf = requestAnimationFrame(step);
+    };
+
+    const kick = () => {
+      measureTarget();
+      if (reduce) {
+        Object.assign(poseRef.current, target);
+        applyHaze();
+        publishBeltPose(poseRef.current);
+        wakeRibbonRef.current?.();
+        return;
+      }
+      if (target.active) {
+        poseRef.current.active = true;
+        wakeRibbonRef.current?.();
+      }
+      if (!raf) raf = requestAnimationFrame(step);
+    };
+
+    measureTarget();
+    Object.assign(poseRef.current, target);
+    applyHaze();
+    publishBeltPose(poseRef.current);
+    wakeRibbonRef.current?.();
+
+    const ro = new ResizeObserver(kick);
+    ro.observe(document.documentElement);
+    window.addEventListener("scroll", kick, { passive: true });
+    window.addEventListener("resize", kick, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener("scroll", kick);
+      window.removeEventListener("resize", kick);
+    };
+  }, []);
+
+  return (
+    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
+      <div
+        ref={hazeRef}
+        className="hero-haze pointer-events-none absolute inset-0 will-change-transform"
+      />
+      <HeroRibbon poseRef={poseRef} wakeRef={wakeRibbonRef} className="relative z-10 h-full w-full" />
+    </div>
+  );
+}

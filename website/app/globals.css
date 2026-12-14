@@ -149,12 +149,12 @@ html.lenis, html.lenis body { height: auto; }
 .faq::details-content { block-size: 0; overflow: clip; transition: block-size 320ms var(--ease-out-quart), content-visibility 320ms allow-discrete; }
 .faq[open]::details-content { block-size: auto; }
 
-/* hero: a warm circular champagne aura behind the Möbius circle, and a subtle cream vignette under the headline so the 3D bronze stays luminous */
+/* hero: a warm circular champagne aura behind the Möbius circle, and a soft cream pool under the headline */
 .hero-haze {
-  background: radial-gradient(52% 52% at 50% 56%, rgb(216 167 92 / 0.22), rgb(232 198 138 / 0.1) 46%, transparent 74%);
+  background: radial-gradient(48% 48% at 50% 50%, rgb(216 167 92 / 0.2), rgb(232 198 138 / 0.08) 46%, transparent 74%);
 }
 .hero-pool {
-  background: radial-gradient(closest-side, rgb(247 241 230 / 0.72), rgb(247 241 230 / 0.52) 55%, rgb(247 241 230 / 0.16) 80%, transparent);
+  background: radial-gradient(closest-side, rgb(247 241 230 / 0.64), rgb(247 241 230 / 0.38) 54%, rgb(247 241 230 / 0.1) 80%, transparent);
 }
 
 /* the gold words in the headline: solid gold, 3.65:1 at heading size */

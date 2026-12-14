@@ -187,8 +187,12 @@ export default function Nav() {
 
       <header
         className={cn(
-          "sticky top-0 z-40 transition-[background-color,box-shadow] duration-500 ease-out-quart",
-          scrolled || panelOpen ? "bg-bg shadow-[0_1px_0_var(--color-line)]" : "bg-bg/0",
+          "sticky top-0 z-40 transition-[background-color,box-shadow,backdrop-filter] duration-300 ease-out-quart",
+          panelOpen
+            ? "bg-bg shadow-[0_1px_0_var(--color-line)]"
+            : scrolled
+              ? "bg-bg/84 shadow-[0_1px_0_var(--color-line)] backdrop-blur-md"
+              : "bg-transparent",
         )}
       >
         <a

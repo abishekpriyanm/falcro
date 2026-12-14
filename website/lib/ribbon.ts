@@ -1,8 +1,8 @@
-// Sculptural 3D Mobius ribbon geometry, shared studio copper-bronze constants,
-// and CPU fallback shading helpers.
-// Parameter u runs [0, 2*PI] along a circular centerline of radius 1 with a subtle Z wave,
-// while the faceted chamfered hexagonal cross-section executes a 3-half-twist (3*PI)
-// Mobius loop (alpha = u * 1.5 + twistOffset + 0.16 * sin(u - twistCenter) + ripple).
+// Sculptural 3D Mobius conveyor ribbon geometry, shared studio copper-bronze constants,
+// exact conveyor-belt card projection (locked 1:1 with WebGL2 surface motion), and CPU fallback helpers.
+// Parameter u runs [0, 2*PI] along a loop whose plane tilts smoothly from an upright hero oval (morph=0)
+// to a stationary horizontal stadium conveyor belt (morph=1) with a wide flat front display stretch
+// and the full 3-half-twist (3*PI) Mobius roll tucked cleanly onto the side/back return arc.
 
 export type V3 = [number, number, number];
 export type View = { rotX: number; rotY: number; rotZ?: number; distance: number };
@@ -12,25 +12,42 @@ export type MobiusFrame = { u: number; p: V3; tan: V3; w: V3; n: V3 };
 export const TAU = Math.PI * 2;
 export const FOUR_PI = Math.PI * 4;
 
-export const DEFAULT_VIEW: View = { rotX: 0.44, rotY: -0.22, rotZ: 0, distance: 5.0 };
-// Circular Mobius centerline with subtle Z wave matching falcro-mark.png proportions.
-export const ELLIPSE_RX = 1.0;
-export const ELLIPSE_RY = 1.0;
-// Places the primary crossover twist modulation cleanly in the open visible arch.
+export const DEFAULT_VIEW: View = { rotX: 0.24, rotY: -0.14, rotZ: 0, distance: 5.5 };
+// Wide architectural hero oval proportions (MobiusStage scales rx dynamically for widescreens).
+export const ELLIPSE_RX = 1.68;
+export const ELLIPSE_RY = 0.96;
 export const DEFAULT_TWIST_CENTER = -0.03 * Math.PI;
 export const DEFAULT_TWIST_OFFSET = 0.22 * Math.PI;
 export const TWIST_SHAPE_AMP = 0.16;
-export const HALF_WIDTH = 0.165;
-export const HALF_THICKNESS = 0.026;
-export const CROWN_OFFSET = 1.18; // crisp two-plane architectural spine bevel ridge at v = 0
-export const EDGE_THICKNESS = 0.62; // crisp chamfered edge multiplier at v = +/-1
-export const Z_WAVE = 0.11;
+export const HALF_WIDTH = 0.158;
+export const HALF_THICKNESS = 0.025;
+// Wide exhibition conveyor-belt proportions (computed dynamically in MobiusStage to cradle card height).
+export const RAIL_HALF_WIDTH = 0.68;
+export const RAIL_HALF_THICKNESS = 0.042;
+export const CROWN_OFFSET = 1.18;
+export const EDGE_THICKNESS = 0.62;
+export const Z_WAVE = 0.1;
 export const FILAMENT_V = 0.8;
 export const ACCENT_COUNT = 5;
 export const CREAM_RGB: [number, number, number] = [247, 241, 230];
 export const CREAM_SRGB: V3 = [247 / 255, 241 / 255, 230 / 255];
 
+// Angular spacing along the wide edge-to-edge conveyor straightaway between consecutive project cards (radians).
+// Tight angular spacing along the wide edge-to-edge conveyor belt so neighboring cards sit close and balanced.
+export const CONVEYOR_SPACING_RAD = 0.55;
+
 const GEOM_BEVEL_SLOPE = ((CROWN_OFFSET - EDGE_THICKNESS) * HALF_THICKNESS) / HALF_WIDTH;
+
+export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const smoothstep = (edge0: number, edge1: number, x: number) => {
+  const t = clamp01((x - edge0) / (edge1 - edge0 || 1));
+  return t * t * (3 - 2 * t);
+};
+export const smootherstep = (edge0: number, edge1: number, x: number) => {
+  const t = clamp01((x - edge0) / (edge1 - edge0 || 1));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+};
 
 export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -43,12 +60,144 @@ export const cross = (a: V3, b: V3): V3 => [
 ];
 export const norm = (a: V3): V3 => mul(a, 1 / (Math.hypot(a[0], a[1], a[2]) || 1));
 
-const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-const smoothstep = (edge0: number, edge1: number, x: number) => {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
+/** Shared live pose updated once per rAF inside MobiusStage; drives WebGL2, 2D fallback, and conveyor cards. */
+export type MobiusPose = {
+  morph: number; // 0 = upright hero oval, 1 = stationary horizontal stadium Mobius conveyor belt
+  exit: number; // 0 = fully visible, 1 = coiled gently & faded after #work
+  beltPos: number; // continuous project index [0 .. count - 1]
+  beltOffset: number; // longitudinal belt surface scroll phase (radians) matching card motion
+  rotY: number; // subtle hero yaw -> strictly 0 in conveyor mode (loop itself stays STILL)
+  ellipseRx: number; // live X semi-axis in ring units
+  ellipseRy: number; // live Y (hero) / Z-depth (conveyor) semi-axis in ring units
+  halfWidth: number; // live belt half-width (2nd longest dimension — frames card height)
+  halfThick: number; // live belt half-thickness (3rd dimension — chamfered bronze edge)
+  planeTilt: number; // 0 upright (XY) -> -PI/2 horizontal conveyor (XZ)
+  camTiltX: number; // camera pitch looking slightly down onto the belt
+  camTiltZ: number; // subtle banking roll during the hero -> belt flip
+  centerX: number; // viewport CSS px
+  centerY: number; // viewport CSS px
+  pxScale: number; // CSS px per ring unit
+  cardHeightPx: number; // live target card height matching belt width
+  cardWidthPx: number; // live target card width
+  filamentS: number; // scroll-coupled molten-gold edge highlight offset
+  active: boolean; // false pauses rAF after #work exits cleanly
+  isDesktop: boolean;
+  projectCount: number;
 };
+
+export type BeltFrameListener = (pose: MobiusPose) => void;
+const beltListeners = new Set<BeltFrameListener>();
+let lastBeltPose: MobiusPose | null = null;
+
+export function subscribeBeltPose(fn: BeltFrameListener): () => void {
+  beltListeners.add(fn);
+  if (lastBeltPose) fn(lastBeltPose);
+  return () => {
+    beltListeners.delete(fn);
+  };
+}
+
+export function publishBeltPose(pose: MobiusPose): void {
+  lastBeltPose = pose;
+  for (const fn of beltListeners) fn(pose);
+}
+
+/** Rigid-body rotation matching MOBIUS_VERT: planeTilt (X) -> yaw (Y) -> camera pitch (X) -> bank (Z). */
+export function rotateBeltPoint(
+  [x, y, z]: V3,
+  planeTilt: number,
+  rotY: number,
+  camTiltX: number,
+  camTiltZ: number
+): V3 {
+  const cp = Math.cos(planeTilt);
+  const sp = Math.sin(planeTilt);
+  const y1 = y * cp - z * sp;
+  const z1 = y * sp + z * cp;
+
+  const cy = Math.cos(rotY);
+  const sy = Math.sin(rotY);
+  const x2 = x * cy + z1 * sy;
+  const z2 = -x * sy + z1 * cy;
+
+  const cx = Math.cos(camTiltX);
+  const sx = Math.sin(camTiltX);
+  const y3 = y1 * cx - z2 * sx;
+  const z3 = y1 * sx + z2 * cx;
+
+  const cz = Math.cos(camTiltZ);
+  const sz = Math.sin(camTiltZ);
+  return [x2 * cz - y3 * sz, x2 * sz + y3 * cz, z3];
+}
+
+/** C∞ loop centerline in local XY plane (zero curvature flat straightaway at front u = -PI/2 when morph = 1). */
+export function conveyorLocalCenter(u: number, rx: number, ry: number, morph: number, zWave = 0): V3 {
+  const flat = 0.111 * morph;
+  return [rx * Math.cos(u), ry * (Math.sin(u) + flat * Math.sin(3 * u)), zWave * Math.sin(u)];
+}
+
+/** Exact tangent-aligned screen projection for a project card riding on the stationary Mobius conveyor surface. */
+export function projectConveyorCard(index: number, pose: MobiusPose) {
+  const deltaU = (index - pose.beltPos) * CONVEYOR_SPACING_RAD;
+  const u = -Math.PI * 0.5 + deltaU;
+  const eps = 0.004;
+
+  // Offset slightly outward (+normal toward viewer) so the card sits flush ON the front broad bronze face
+  const p = conveyorLocalCenter(u, pose.ellipseRx, pose.ellipseRy, 1, 0);
+  const pNext = conveyorLocalCenter(u + eps, pose.ellipseRx, pose.ellipseRy, 1, 0);
+  const pPrev = conveyorLocalCenter(u - eps, pose.ellipseRx, pose.ellipseRy, 1, 0);
+
+  // Local normal pointing outward from belt centerline toward front viewer
+  const tx = pNext[0] - pPrev[0];
+  const ty = pNext[1] - pPrev[1];
+  const tLen = Math.hypot(tx, ty) || 1;
+  const nx = ty / tLen;
+  const ny = -tx / tLen;
+  const surfaceOffset = pose.halfThick * 1.15;
+  const mounted: V3 = [p[0] + nx * surfaceOffset, p[1] + ny * surfaceOffset, 0];
+
+  const r = rotateBeltPoint(mounted, -Math.PI * 0.5, 0, pose.camTiltX, pose.camTiltZ);
+  const d = DEFAULT_VIEW.distance;
+  const denom = Math.max(0.4, d - r[2]);
+  const persp = d / denom;
+  const x = pose.centerX + r[0] * pose.pxScale * persp;
+  const y = pose.centerY - r[1] * pose.pxScale * persp;
+
+  // Project tangent vector to compute exact horizontal curve wrapping (rotateY)
+  const rTan = rotateBeltPoint([tx, ty, 0], -Math.PI * 0.5, 0, pose.camTiltX, pose.camTiltZ);
+  const yawRad = Math.atan2(-rTan[2], rTan[0]);
+  const rotYDeg = Math.max(-44, Math.min(44, (yawRad * 180) / Math.PI));
+
+  // Normalize position relative to front display center (-1 left edge .. 0 center .. +1 right edge)
+  const frontAngle = Math.abs(deltaU);
+  const frontFocus = clamp01(1 - frontAngle / (CONVEYOR_SPACING_RAD * 1.15));
+  const visFade = 1 - smootherstep(CONVEYOR_SPACING_RAD * 1.18, CONVEYOR_SPACING_RAD * 1.72, frontAngle);
+
+  // Compute exact front reference persp so scale stays crisp and welded to the belt's front face height
+  const frontRef = rotateBeltPoint([0, -pose.ellipseRy * (1 - 0.111), surfaceOffset], -Math.PI * 0.5, 0, pose.camTiltX, pose.camTiltZ);
+  const refPersp = d / Math.max(0.4, d - frontRef[2]);
+  const relScale = persp / refPersp;
+
+  return {
+    x,
+    y,
+    z: r[2],
+    deltaU,
+    frontFocus,
+    visFade,
+    relScale,
+    rotYDeg,
+  };
+}
+
+/** Smooth C∞ plateaued Mobius twist angle: flat upright across front straightaway, full 3*PI twist on back/side arc. */
+export function mobiusAlpha(u: number, twistOffset: number, morph: number): number {
+  const heroAlpha = u * 1.5 + twistOffset + TWIST_SHAPE_AMP * Math.sin(u - DEFAULT_TWIST_CENTER);
+  const uShift = u + Math.PI * 0.5;
+  const flatten = -0.96 * Math.sin(uShift) - 0.26 * Math.sin(2 * uShift);
+  const beltAlpha = Math.PI * 0.5 + uShift * 1.5 + flatten;
+  return mix(heroAlpha, beltAlpha, morph);
+}
 
 export function angularDist(a: number, b: number, period = TAU): number {
   let d = (((a - b) % period) + period) % period;
@@ -56,9 +205,10 @@ export function angularDist(a: number, b: number, period = TAU): number {
   return d;
 }
 
-/** Circular centerline with subtle Z wave (screen-down Y convention for 2D fallback). */
-export function centre(u: number): V3 {
-  return [ELLIPSE_RX * Math.cos(u), ELLIPSE_RY * Math.sin(u), Z_WAVE * Math.sin(u)];
+/** Elliptical centerline (screen-down Y convention for 2D fallback; WebGL uses +Y up). */
+export function centre(u: number, rx = ELLIPSE_RX, ry = ELLIPSE_RY, morph = 0): V3 {
+  const p = conveyorLocalCenter(u, rx, ry, morph, Z_WAVE * (1 - morph));
+  return [p[0], -p[1], p[2]];
 }
 
 /** Crisp diamond/chamfered hexagonal ribbon profile symmetric under phi -> phi + PI. */
@@ -78,14 +228,18 @@ export function frame(
   u: number,
   twistOffset = DEFAULT_TWIST_OFFSET,
   ripple = 0,
-  twistCenter = DEFAULT_TWIST_CENTER
+  _twistCenter = DEFAULT_TWIST_CENTER,
+  rx = ELLIPSE_RX,
+  ry = ELLIPSE_RY,
+  morph = 0
 ): MobiusFrame {
-  const p = centre(u);
-  const tan = norm(sub(centre(u + 1e-3), centre(u - 1e-3)));
-  const radRaw = norm([ELLIPSE_RY * Math.cos(u), ELLIPSE_RX * Math.sin(u), 0]);
-  const rad = norm(sub(radRaw, mul(tan, dot(radRaw, tan))));
+  const p = centre(u, rx, ry, morph);
+  const tan = norm(sub(centre(u + 1e-3, rx, ry, morph), centre(u - 1e-3, rx, ry, morph)));
+  const radRaw = norm([ry * Math.cos(u), -rx * Math.sin(u), 0]);
+  const radProj = sub(radRaw, mul(tan, dot(radRaw, tan)));
+  const rad = Math.hypot(radProj[0], radProj[1], radProj[2]) > 1e-4 ? norm(radProj) : ([0, 0, 1] as V3);
   const bin = norm(cross(rad, tan));
-  const alpha = u * 1.5 + twistOffset + TWIST_SHAPE_AMP * Math.sin(u - twistCenter) + ripple;
+  const alpha = mobiusAlpha(u, twistOffset, morph) + ripple;
   const w = add(mul(rad, Math.cos(alpha)), mul(bin, Math.sin(alpha)));
   const n = norm(cross(w, tan));
   return { u, p, tan, w, n };
@@ -120,8 +274,15 @@ export function project(p: V3, view: View): ProjectedPoint {
 }
 
 /** Projects a point on the 3D ribbon cross-section: v across width [-1..1], tOffset across thickness. */
-export function surfacePoint(f: MobiusFrame, v: number, tOffset: number, view: View): ProjectedPoint {
-  const pos = add(f.p, add(mul(f.w, v * HALF_WIDTH), mul(f.n, tOffset * HALF_THICKNESS)));
+export function surfacePoint(
+  f: MobiusFrame,
+  v: number,
+  tOffset: number,
+  view: View,
+  halfWidth = HALF_WIDTH,
+  halfThick = HALF_THICKNESS
+): ProjectedPoint {
+  const pos = add(f.p, add(mul(f.w, v * halfWidth), mul(f.n, tOffset * halfThick)));
   return project(pos, view);
 }
 
@@ -138,7 +299,6 @@ export function facetShadeNormal(f: MobiusFrame, sideSign: number, halfSign: num
   return norm(add(mul(f.n, sideSign), mul(f.w, halfSign * 0.36)));
 }
 
-// Primary upper-left studio key light and opposite warm rim light
 const LIGHT_KEY = norm([-0.48, -0.62, 0.62]);
 const LIGHT_RIM = norm([0.55, 0.45, 0.42]);
 
@@ -146,7 +306,6 @@ export function shade(n: V3, view: View): number {
   return Math.max(0, dot(rotate(n, view), LIGHT_KEY));
 }
 
-/** Studio brushed copper-bronze palette matching falcro-mark.png (#5c3312 -> #b26d2e -> #e6ac5f -> #fae0a6). */
 const GOLD_STOPS: [number, number, number, number][] = [
   [0, 92, 51, 18],
   [0.36, 178, 109, 46],
@@ -154,7 +313,6 @@ const GOLD_STOPS: [number, number, number, number][] = [
   [1, 250, 224, 166],
 ];
 
-/** Warm burnt-bronze shadow palette (#5c3312 -> #7a4618 -> #995a22 -> #b26d2e). */
 const GUNMETAL_STOPS: [number, number, number, number][] = [
   [0, 92, 51, 18],
   [0.38, 122, 70, 24],
@@ -245,7 +403,6 @@ export function shadeEdgeWall(rn: V3, rp: V3, distance: number): [number, number
   return mixRgb(base, gold(0.56 + 0.3 * spec), warmCatch * 0.4);
 }
 
-/** Continuous 4*PI rim polarity in [-1, +1] centered at the ~2:55-3:00 twist. */
 export function rimPolarity(s: number): number {
   return Math.cos((s - DEFAULT_TWIST_CENTER) * 0.5);
 }

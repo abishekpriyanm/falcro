@@ -10,8 +10,8 @@ import { company, facts, hero, nav, nextSteps, projects, services, steps } from 
 import Nav, { Logo } from "@/components/nav";
 import Process from "@/components/process";
 import QuoteForm from "@/components/quote-form";
-import HeroRibbon from "@/components/hero-ribbon";
 import HeroStage from "@/components/hero-stage";
+import MobiusStage from "@/components/mobius-stage";
 import Magnet from "@/components/magnet";
 import Services from "@/components/services";
 import Work from "@/components/work";
@@ -46,22 +46,17 @@ export default function Home() {
 
   return (
     <>
+      <MobiusStage />
       <Nav />
 
-      <main id="main">
-        {/* HERO: the gold infinity ribbon behind centred words, with scroll-linked depth */}
-        <HeroStage
-          ribbon={
-            <div className="pointer-events-none absolute top-[53%] sm:top-[73%] lg:top-[61%] left-1/2 aspect-square w-[226vw] sm:w-[150vw] lg:w-[min(142svh,1290px)] -translate-x-1/2 -translate-y-1/2 opacity-92 sm:opacity-95 lg:opacity-100">
-              <HeroRibbon />
-            </div>
-          }
-        >
-          <Container className="relative flex flex-col items-center pt-14 pb-14 text-center sm:pt-20 sm:pb-16 lg:min-h-[min(calc(100svh-144px),720px)] lg:justify-center lg:pt-12">
-            <div aria-hidden="true" className="hero-pool pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[86%] w-[min(104%,920px)] -translate-x-1/2 -translate-y-1/2 sm:h-[82%]" />
+      <main id="main" className="relative z-[10]">
+        {/* HERO: uncut 3D Möbius sculpture sits on the persistent MobiusStage layer framing centred words */}
+        <HeroStage>
+          <Container className="relative flex min-h-[min(calc(100svh-128px),660px)] flex-col items-center justify-end pt-[248px] pb-10 text-center sm:min-h-[min(calc(100svh-132px),700px)] sm:justify-center sm:pt-12 sm:pb-16 lg:min-h-[min(calc(100svh-136px),780px)] lg:pt-8 lg:pb-14">
+            <div aria-hidden="true" className="hero-pool pointer-events-none absolute top-1/2 left-1/2 -z-10 hidden h-[60%] w-[min(86%,660px)] -translate-x-1/2 -translate-y-1/2 sm:block" />
             <h1
               id="hero-h"
-              className="text-[clamp(2.05rem,min(5.6vw,6.8svh),4.25rem)] leading-[1.04] font-bold tracking-[-0.032em] text-ink"
+              className="text-[clamp(2rem,min(4.6vw,6.2svh),3.75rem)] leading-[1.04] font-bold tracking-[-0.032em] text-ink"
               aria-label={hero.headline.join(" ")}
             >
               {hero.headline.map((line, l) => (
@@ -76,10 +71,10 @@ export default function Home() {
                 </span>
               ))}
             </h1>
-            <p className="rise-in mt-5 max-w-[38rem] text-[1.05rem] leading-relaxed text-ink-soft sm:text-[1.18rem]" style={{ ["--d" as string]: "200ms" }}>
+            <p className="rise-in mt-5 max-w-[34rem] text-[1.02rem] leading-relaxed text-ink-soft sm:text-[1.14rem]" style={{ ["--d" as string]: "200ms" }}>
               {hero.text}
             </p>
-            <div className="rise-in mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center" style={{ ["--d" as string]: "260ms" }}>
+            <div className="rise-in mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center" style={{ ["--d" as string]: "260ms" }}>
               <Magnet className="w-full sm:w-auto">
                 <Button asChild size="lg" className="w-full sm:w-auto">
                   <a href="#quote">
@@ -99,7 +94,7 @@ export default function Home() {
         </HeroStage>
 
         {/* FACTS: checkable statements, no counts */}
-        <Container>
+        <Container className="relative z-[10]">
           <ul
             aria-label="About Falcro Groups"
             className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-line-strong py-4 text-center text-[0.95rem] leading-snug text-ink lg:flex lg:justify-center lg:gap-x-6 lg:py-5"
@@ -113,22 +108,17 @@ export default function Home() {
           </ul>
         </Container>
 
-        <RibbonLine>
-          <TryIt />
-        </RibbonLine>
+        {/* OUR WORK: directly follows the hero so the Möbius morphs straight into the horizontal project showcase */}
+        {projects.length ? <Work projects={projects} /> : null}
 
-        {/* OUR WORK: only real ones, from lib/content.ts. Its own band, so real work never reads as part of the sample above */}
-        {projects.length ? (
-          <section id="work" aria-labelledby="work-h" className="mt-4 bg-surface py-20 sm:mt-12 sm:py-24">
-            <Container>
-              <SectionHead id="work-h" title="Our work" />
-              <Work projects={projects} />
-            </Container>
-          </section>
-        ) : null}
+        <div className="relative z-[20] bg-bg">
+          <RibbonLine>
+            <TryIt />
+          </RibbonLine>
+        </div>
 
         {/* WHAT WE BUILD */}
-        <section id="services" aria-labelledby="services-h" className={`pb-20 sm:pb-28 ${projects.length ? "pt-20 sm:pt-28" : "pt-12 sm:pt-16"}`}>
+        <section id="services" aria-labelledby="services-h" className={`relative z-[20] bg-bg pb-20 sm:pb-28 ${projects.length ? "pt-20 sm:pt-28" : "pt-12 sm:pt-16"}`}>
           <Container>
             <SectionHead id="services-h" title="What we build" />
             <Services />
@@ -221,7 +211,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="pt-6">
+      <footer className="relative z-[10] pt-6">
         <Container>
           <div className="grid grid-cols-2 gap-8 py-14 sm:py-16 lg:grid-cols-12">
             <div className="col-span-2 grid content-start gap-4 lg:col-span-4">

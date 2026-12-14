@@ -25,6 +25,7 @@ export const company = {
 };
 
 export const nav = [
+  { label: "Work", href: "#work" },
   { label: "Live example", href: "#try" },
   { label: "Services", href: "#services" },
   { label: "Why Falcro", href: "#why" },
