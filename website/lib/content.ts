@@ -37,19 +37,106 @@ export const hero = {
   text: "We build websites, applications and intelligent software that help businesses attract customers, simplify operations and grow.",
 };
 
-// CLIENT: real, finished projects only, with the customer's permission. Put the screenshot in public/work/ (1600 × 1000).
-// While this is empty the section is not on the page. With one or more, it appears after the live example and the
-// hero's second button becomes "Explore our work". Leave out `result`, `link` or `quote` rather than guess.
-export type Project = {
-  title: string;
+// CLIENT: real, finished work only, with the customer's permission. While this is empty the section is not on the page.
+// With one or more, it appears after the live example and the hero's second button becomes "Explore our work".
+// Each customer lists what was built as separate products. Pictures go in public/work/: "website" and "software"
+// 1600 × 1000, "app" a 780 × 1688 phone screen. Never use a customer's live data in a picture: set `sample` when the
+// screen shows made-up data. Leave out `link`, `result` or `quote` rather than guess.
+export type Product = {
+  name: string;
+  kind: "website" | "app" | "software";
   image: string; // "/work/name.jpg"
-  problem: string;
-  solution: string;
-  result?: string;
+  alt: string;
+  body: string;
   link?: string;
+  sample?: boolean;
+};
+export type Project = {
+  customer: string;
+  about: string;
+  products: Product[];
+  result?: string;
   quote?: { text: string; name: string; role: string };
 };
-export const projects: Project[] = [];
+export const projects: Project[] = [
+  {
+    // CLIENT: confirm the customer is happy to be named before this goes live.
+    customer: "Cloud Kitchen",
+    about: "Two meal brands, Mighty Kitchen and Soul Bowl, with websites, phone apps and kitchen software that work from the same orders.",
+    products: [
+      {
+        name: "Soul Bowl website",
+        kind: "website",
+        image: "/work/soul-bowl-website.jpg",
+        alt: "Soul Bowl home page with buttons to view plans or order now",
+        body: "Customers choose a meal plan or place a single order, pay online and see their bills.",
+        link: "https://soulbowl.mightykitchen.co.in",
+      },
+      {
+        name: "Mighty Kitchen website",
+        kind: "website",
+        image: "/work/mighty-kitchen-website.jpg",
+        alt: "Mighty Kitchen page showing four steps from picking a plan to confirming a meal",
+        body: "Meal plans for people living in PGs. They pick their building, choose a plan, pay online and skip the days they are away.",
+        link: "https://www.mightykitchen.co.in",
+      },
+      {
+        name: "Customer app",
+        kind: "app",
+        image: "/work/soul-bowl-app.jpg",
+        alt: "Soul Bowl app home screen with the current plan, the week and today's meals",
+        body: "Soul Bowl customers see their plan and the week's menu, confirm or skip a meal, and order something extra.",
+        sample: true,
+      },
+      {
+        name: "Delivery app",
+        kind: "app",
+        image: "/work/delivery-app.jpg",
+        alt: "Delivery app showing a trip with two stops left and buttons to navigate and mark as delivered",
+        body: "Drivers see their stops in order, scan each package, get directions and record the delivery.",
+        sample: true,
+      },
+      {
+        name: "Admin and ERP system",
+        kind: "software",
+        image: "/work/staff-portal.jpg",
+        alt: "Stock screen of the admin system, with items in stock and two running low",
+        body: "One place for the team to run both brands: orders, menus, cooking lists, packing, stock, staff, expenses and sales. Each person sees the screens for their own job.",
+        sample: true,
+      },
+    ],
+  },
+  {
+    // CLIENT: confirm the customer is happy to be named before this goes live.
+    customer: "Voice of the Wild",
+    about: "An environmental initiative in India that brings students and institutions together around climate action.",
+    products: [
+      {
+        name: "Voice of the Wild website",
+        kind: "website",
+        image: "/work/voice-of-the-wild-website.jpg",
+        alt: "Voice of the Wild home page announcing its record for a synchronized climate pledge",
+        body: "Visitors follow each campaign, see the photo gallery, meet the team, download brochures and find where to register or join.",
+        link: "https://voiceofthewild.org",
+      },
+    ],
+  },
+  {
+    // CLIENT: confirm the customer is happy to be named before this goes live.
+    customer: "Dr. K. K. Karthick",
+    about: "A personal website for a professor of human resource management and AI researcher in Chennai.",
+    products: [
+      {
+        name: "Academic profile website",
+        kind: "website",
+        image: "/work/kk-karthick-website.jpg",
+        alt: "Home page of Dr. K. K. Karthick with a portrait and buttons to request a CV or send a speaking invitation",
+        body: "Visitors read the profile, research publications and blog, follow the career journey with photos, ask for a CV and send invitations to speak.",
+        link: "https://www.karthickkk.in",
+      },
+    ],
+  },
+];
 
 export type Service = {
   id: string;
@@ -79,7 +166,6 @@ export const services: Service[] = [
       "A phone app for your customers to book, order or track.",
       "One system for your sales, stock, billing, staff and reports.",
       "No more notebooks and scattered Excel files.",
-      "An easy control page to manage it all yourself.",
     ],
     goodFor: "Founders with an app idea, growing businesses and companies with several departments.",
   },
@@ -121,7 +207,7 @@ export const services: Service[] = [
 
 export const steps = [
   { name: "Discuss", body: "You tell us what you need, who it is for and what success looks like." },
-  { name: "Plan", body: "We agree the scope, features, timeline and cost in writing before work begins." },
+  { name: "Plan", body: "We agree what to build and by when." },
   { name: "Design", body: "You see the look and layout before we build it." },
   { name: "Build", body: "We develop in stages and show you progress along the way." },
   { name: "Test & launch", body: "We check everything, fix issues and take it live." },
@@ -153,21 +239,10 @@ export const growth: { stage: string; body: string; example: string; picture: { 
   },
 ];
 
-// Only what docs/services.md already promises. Add to this list once the team confirms more.
-export const reasons = [
-  { title: "Cost in writing first", body: "You agree the scope, timeline and cost before any work begins." },
-  { title: "See it before we build it", body: "You see the look and layout first, while changes are still easy." },
-  { title: "Change it yourself", body: "Update prices, photos and offers from an easy control page." },
-  { title: "Help after launch", body: "We stay available for help and updates once you are live." },
-];
-
 // CLIENT: who owns the code and domain is left out until the team confirms the answer.
 export const faqs = [
-  { q: "How much does it cost?", a: "It depends on what you need. Tell us about it and we send the scope, features, timeline and cost in writing. The quote is free." },
-  { q: "How long will it take?", a: "That depends on the size of the work. We agree a timeline with you in the plan, before work begins." },
-  { q: "Can I update the website myself?", a: "Yes. You get an easy control page to change prices, photos and offers, with no tech skills needed." },
-  { q: "What happens after launch?", a: "We stay available for help and updates." },
-  { q: "Can I hire you for just one thing?", a: "Yes. Choose one service, or combine several." },
+  { q: "How much does it cost?", a: "It depends on what you need. The quote is free." },
+  { q: "How long will it take?", a: "It depends on the size of the work. We agree it with you before we start." },
 ];
 
 export const nextSteps = [
@@ -177,4 +252,4 @@ export const nextSteps = [
 ];
 
 // the facts strip under the hero: checkable, no counts
-export const facts = ["Registered MSME", "Based in Chennai", "Cost agreed in writing", "Support after launch"];
+export const facts = ["Registered MSME", "Based in Chennai"];

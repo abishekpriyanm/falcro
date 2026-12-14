@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { orderPath } from "@/lib/ribbon-path";
+import { useIsomorphicLayoutEffect } from "@/lib/use-isomorphic-layout-effect";
 
 const DURATION = 1000;
 const MENU = 60; // px from the top of the screen, just under the menu's edge
@@ -22,7 +23,7 @@ export default function OrderDot({ within, from, rail, to, onLanded }: { within:
   });
 
   // a layout effect, so its clean-up stops the next frame before the order leaves the page
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const el = within.current;
     const drawing = svg.current;
     if (!el || !drawing) return;

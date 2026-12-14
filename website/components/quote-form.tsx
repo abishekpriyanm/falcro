@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { ArrowRight, LoaderCircle, Phone } from "lucide-react";
 import { company, services } from "@/lib/content";
+import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -53,6 +55,7 @@ export default function QuoteForm() {
   const [sending, setSending] = useState(false);
   const [mailed, setMailed] = useState(false);
   const [chosen, setChosen] = useState(""); // a service picked elsewhere on the page, named at the top of the form
+  const still = useStill();
   const {
     register,
     control,
@@ -113,11 +116,25 @@ export default function QuoteForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-5 sm:grid-cols-2">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="relative z-10 grid gap-5 sm:grid-cols-2">
       {/* on a phone the service field itself is further down, so say here what was chosen */}
-      <p role="status" className={cn("sm:col-span-2", chosen ? "rounded-inner bg-champagne-wash px-4 py-3 text-ink" : "sr-only")}>
-        {chosen ? `You chose: ${serviceName(chosen)}` : null}
-      </p>
+      <AnimatePresence initial={false}>
+        {chosen ? (
+          <motion.p
+            key={chosen}
+            role="status"
+            initial={still ? false : { opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="rounded-inner border border-champagne/40 bg-champagne-wash px-4 py-3 text-ink sm:col-span-2"
+          >
+            You chose: <span className="font-medium">{serviceName(chosen)}</span>
+          </motion.p>
+        ) : (
+          <p role="status" className="sr-only" />
+        )}
+      </AnimatePresence>
       <div className="grid content-start gap-2">
         <label htmlFor="f-name" className="text-sm font-medium text-ink">
           Name

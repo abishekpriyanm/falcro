@@ -55,7 +55,7 @@ import { cn } from "@/lib/utils";
 const U_SEGS = 360;
 const PHI_SEGS = 52;
 const FALLBACK_SEGS = 240;
-const INTRO_MS = 1600;
+const INTRO_MS = 750;
 
 const easeOutExpo = (t: number) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t));
 
@@ -547,7 +547,7 @@ function buildMobiusGeometry(): { vertices: Float32Array; indices: Uint16Array }
 
 export default function HeroRibbon({
   className,
-  delay = 120,
+  delay = 40,
   portalScale = 1,
   introProgress,
 }: HeroRibbonProps) {
@@ -743,17 +743,17 @@ export default function HeroRibbon({
 
       const rotX =
         DEFAULT_VIEW.rotX +
-        (reduce ? 0 : Math.sin(clock * 0.00042 + 0.7) * 0.06 + lean.y * 0.16 + scrollSink * 0.22) +
+        (reduce ? 0 : Math.sin(clock * 0.00042 + 0.7) * 0.06 + lean.y * 0.20 + scrollSink * 0.25) +
         (1.0 - progress) * 0.12;
       const rotY =
         DEFAULT_VIEW.rotY +
-        (reduce ? 0 : Math.sin(clock * 0.00055) * 0.14 + lean.x * 0.22);
+        (reduce ? 0 : Math.sin(clock * 0.00055) * 0.14 + lean.x * 0.28);
       const rotZ =
         (DEFAULT_VIEW.rotZ ?? 0) +
-        (reduce ? 0 : Math.sin(clock * 0.00032 + 1.4) * 0.045 + lean.x * 0.045 + scrollSink * 0.16);
+        (reduce ? 0 : Math.sin(clock * 0.00032 + 1.4) * 0.045 + lean.x * 0.055 + scrollSink * 0.18);
       const twistOffset =
         DEFAULT_TWIST_OFFSET +
-        (reduce ? 0 : Math.sin(clock * 0.00045) * 0.10 + scrollSink * 0.14);
+        (reduce ? 0 : Math.sin(clock * 0.00045) * 0.10 + scrollSink * 0.16);
 
       currentView = { rotX, rotY, rotZ, distance: DEFAULT_VIEW.distance };
       currentTwist = twistOffset;
@@ -1111,10 +1111,16 @@ export default function HeroRibbon({
       }
 
       const extProgress = introProgressRef.current;
+      const rawIntro = Math.min(1, Math.max(0, (t - start - wait) / introMs));
+      const unfold = easeOutExpo(rawIntro);
       const progress =
         typeof extProgress === "number"
           ? Math.min(1, Math.max(0, extProgress))
-          : easeOutExpo(Math.min(1, Math.max(0, (t - start - wait) / introMs)));
+          : 1;
+      if (typeof extProgress !== "number" && clock < 32 && pulses.length === 0 && !reduce) {
+        pulses.push({ s0: 0.2, age: 0, duration: 1800 });
+      }
+      void unfold;
 
       draw(progress);
       if (visible) raf = requestAnimationFrame(tick);

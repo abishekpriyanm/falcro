@@ -75,6 +75,9 @@
   ::-webkit-scrollbar-track { background: transparent; }
 
   .tabular { font-variant-numeric: tabular-nums; }
+
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
 }
 
 /* Lenis */
@@ -84,40 +87,75 @@ html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-stopped { overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .blur-word, .rise-in { animation: none !important; opacity: 1 !important; filter: none !important; transform: none !important; }
+  .thread { animation: none !important; transform: none !important; }
 }
 
 /* keyframes for the shadcn pieces and the hero */
 @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes card-swap { from { opacity: 0.72; transform: translateY(3px) } to { opacity: 1; transform: none } }
 @keyframes fade-out { from { opacity: 1 } to { opacity: 0 } }
 @keyframes sheet-in { from { transform: translateY(-16px) } to { transform: none } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(0.98) } to { opacity: 1; transform: none } }
 @keyframes accordion-down { from { height: 0 } to { height: var(--radix-accordion-content-height) } }
 @keyframes accordion-up { from { height: var(--radix-accordion-content-height) } to { height: 0 } }
 
-/* hero headline: each word arrives from a soft blur, once. Plain CSS, so the words are in the HTML and
-   show even if scripts never load; the reduced-motion rule above skips it. */
-@keyframes word-in {
-  from { opacity: 0; filter: blur(10px); transform: translateY(0.18em); }
-  to { opacity: 1; filter: blur(0); transform: none; }
+/* hero headline: crisp entrance from a subtle soft focus, keeping first paint legible and fast. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes word-in {
+    from { opacity: 0; filter: blur(4px); transform: translateY(0.12em); }
+    to { opacity: 1; filter: blur(0); transform: none; }
+  }
+  .blur-word { display: inline-block; animation: word-in 540ms var(--ease-out-expo) both; animation-delay: calc(40ms + var(--i) * 38ms); }
+  .intro-seen .blur-word { animation-delay: calc(10ms + var(--i) * 20ms); }
+  .intro-seen .rise-in { animation-delay: calc(var(--d, 220ms) * 0.35); }
+  .rise-in { animation: word-in 520ms var(--ease-out-expo) both; animation-delay: var(--d, 220ms); }
 }
-/* The Möbius circle draws first (components/hero-ribbon.tsx, from 120ms); the words follow it in. */
-.blur-word { display: inline-block; animation: word-in 760ms var(--ease-out-expo) both; animation-delay: calc(420ms + var(--i) * 60ms); }
-/* Later page views in the same tab skip the wait: the intro has been seen. */
-.intro-seen .blur-word { animation-delay: calc(60ms + var(--i) * 35ms); }
-.intro-seen .rise-in { animation-delay: calc(var(--d, 400ms) * 0.4); }
-.rise-in { animation: word-in 700ms var(--ease-out-expo) both; animation-delay: var(--d, 400ms); }
+@media (prefers-reduced-motion: reduce) {
+  .blur-word { display: inline-block; }
+}
+
+/* how a business grows: the gold thread reaches each stage in turn as the reader scrolls. Its section must clip, not
+   hide, its overflow, or the thread would follow the section's own scroll instead of the page's. */
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes thread-draw { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+    .thread {
+      transform-origin: left;
+      animation: thread-draw linear both;
+      animation-timeline: view();
+      animation-range: cover calc(18% + var(--i) * 10%) cover calc(28% + var(--i) * 10%);
+    }
+  }
+}
+
+/* subtle warm champagne cursor sheen for interactive cards on fine pointers */
+.bronze-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 280ms var(--ease-out-quart);
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgb(198 139 64 / 0.11), transparent 68%);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .bronze-spotlight:hover::before { opacity: 1; }
+}
 
 /* questions: an answer opens softly where the browser can animate to a height of auto, and at once where it cannot */
 .faq { interpolate-size: allow-keywords; }
 .faq::details-content { block-size: 0; overflow: clip; transition: block-size 320ms var(--ease-out-quart), content-visibility 320ms allow-discrete; }
 .faq[open]::details-content { block-size: auto; }
 
-/* hero: a warm circular champagne aura behind the Möbius circle, and a cream pool under the words so they stay readable */
+/* hero: a warm circular champagne aura behind the Möbius circle, and a subtle cream vignette under the headline so the 3D bronze stays luminous */
 .hero-haze {
-  background: radial-gradient(50% 50% at 50% 62%, rgb(216 167 92 / 0.18), rgb(232 198 138 / 0.08) 46%, transparent 74%);
+  background: radial-gradient(52% 52% at 50% 56%, rgb(216 167 92 / 0.22), rgb(232 198 138 / 0.1) 46%, transparent 74%);
 }
-.hero-pool { background: radial-gradient(closest-side, rgb(247 241 230 / 0.95), rgb(247 241 230 / 0.84) 60%, rgb(247 241 230 / 0.42) 82%, transparent); }
+.hero-pool {
+  background: radial-gradient(closest-side, rgb(247 241 230 / 0.72), rgb(247 241 230 / 0.52) 55%, rgb(247 241 230 / 0.16) 80%, transparent);
+}
 
 /* the gold words in the headline: solid gold, 3.65:1 at heading size */
 .gold-words { color: var(--color-gold-text); }

@@ -5,6 +5,7 @@ import { Sparkles } from "lucide-react";
 import type { Business, Row } from "@/lib/demo";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
+import Spotlight from "../spotlight";
 import { SampleNote, StageHead } from "./stage-head";
 
 /*
@@ -32,19 +33,19 @@ export default function Owner({
   const activeAnswer = b.questions[question]?.a ?? "";
 
   return (
-    <article id="try-owner" className="flex min-w-0 flex-col rounded-card border border-line bg-raised p-5 shadow-soft sm:p-6">
+    <article id="try-owner" className="flex min-w-0 flex-col border-t border-line-strong pt-6">
       <StageHead n={3} name="Scale operations">{b.words.owner}</StageHead>
 
       <figure className="mt-5 flex min-w-0 flex-1 flex-col justify-between">
-        <SampleNote>The owner's own screen. The names and numbers are invented.</SampleNote>
-        <div className="flex min-w-0 flex-1 flex-col gap-3.5 rounded-inner border border-line-strong bg-bg p-4 sm:p-5">
+        <SampleNote>The owner&apos;s own screen. The names and numbers are invented.</SampleNote>
+        <Spotlight className="flex min-w-0 flex-1 flex-col gap-3.5 rounded-card border border-line-strong bg-raised p-4 shadow-soft sm:p-5">
           {/* Business header & live counter */}
-          <div className="min-w-0 space-y-2">
+          <div className="relative z-10 min-w-0 space-y-2">
             <p className="font-display text-[14px] font-bold [overflow-wrap:anywhere] text-ink-soft">{name}</p>
             <div
               className={cn(
-                "relative flex items-center justify-between gap-3 overflow-hidden rounded-inner border px-3.5 py-2.5 transition-colors duration-300",
-                arrived ? "border-champagne bg-champagne-wash" : "border-line bg-raised",
+                "relative flex items-center justify-between gap-3 overflow-hidden rounded-inner px-3.5 py-2.5 transition-colors duration-300",
+                arrived ? "bg-champagne-wash ring-1 ring-champagne" : "bg-surface/75",
               )}
             >
               {arrived && !reduce ? (
@@ -75,14 +76,14 @@ export default function Owner({
           </div>
 
           {/* Orders / appointments list (fixed 4-row space so nothing below jumps) */}
-          <div className="min-w-0">
+          <div className="relative z-10 min-w-0">
             <h4 id="try-order-to" className="font-display text-[15.5px] font-bold text-ink">
               {b.ownerTitle}
             </h4>
 
             <ul
               id="try-owner-list"
-              className="mt-2 grid min-h-[236px] grid-rows-4 divide-y divide-line overflow-hidden rounded-inner border border-line bg-raised"
+              className="mt-2 grid min-h-[236px] grid-rows-4 divide-y divide-line overflow-hidden border-y border-line"
             >
               {rows.map((r) => {
                 const isNew = r.who === "You" && r.state === "New";
@@ -143,7 +144,7 @@ export default function Owner({
           </div>
 
           {/* Prepared assistant answers (no network calls, no free-text input) */}
-          <div className="min-w-0 border-t border-line pt-3.5">
+          <div className="relative z-10 min-w-0 border-t border-line pt-3.5">
             <div className="flex items-center gap-2">
               <span
                 aria-hidden="true"
@@ -169,27 +170,44 @@ export default function Owner({
                     aria-pressed={active}
                     onClick={() => onAsk(i)}
                     className={cn(
-                      "min-h-11 cursor-pointer rounded-full border px-3.5 py-2 text-left text-[13.5px] leading-snug transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                      "relative min-h-11 cursor-pointer rounded-full border px-3.5 py-2 text-left text-[13.5px] leading-snug transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                       active
-                        ? "border-champagne bg-champagne-wash font-medium text-ink"
+                        ? "border-champagne font-medium text-ink"
                         : "border-line-strong bg-raised text-ink hover:border-champagne/70 hover:bg-champagne-wash/40",
                     )}
                   >
-                    {q.q}
+                    {active && !reduce ? (
+                      <motion.span
+                        layoutId={`owner-q-${b.id}`}
+                        aria-hidden="true"
+                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        className="absolute inset-0 rounded-full bg-champagne-wash"
+                      />
+                    ) : active ? (
+                      <span aria-hidden="true" className="absolute inset-0 rounded-full bg-champagne-wash" />
+                    ) : null}
+                    <span className="relative z-10">{q.q}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div
-              key={b.id}
-              aria-live="polite"
-              className="mt-2.5 rounded-inner rounded-tl-[4px] border border-line bg-raised px-3.5 py-3 text-[14px] leading-relaxed text-ink"
-            >
-              {activeAnswer}
+            <div aria-live="polite" className="mt-2.5 overflow-hidden">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={`${b.id}-${question}`}
+                  initial={reduce ? false : { opacity: 0.3, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduce ? { opacity: 0 } : { opacity: 0, y: -3 }}
+                  transition={reduce ? { duration: 0.01 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  className="rounded-inner rounded-tl-[4px] bg-surface/75 px-3.5 py-3 text-[14px] leading-relaxed text-ink"
+                >
+                  {activeAnswer}
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
-        </div>
+        </Spotlight>
       </figure>
     </article>
   );

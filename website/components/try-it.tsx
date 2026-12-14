@@ -1,14 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import { services } from "@/lib/content";
 import { businesses, businessOf, counterOf, demoReducer, initialDemo, NAME_MAX, rowsOf, shownName, typedName } from "@/lib/demo";
 import { scrollToId, scrollToY } from "@/lib/scroll";
+import { useIsomorphicLayoutEffect } from "@/lib/use-isomorphic-layout-effect";
 import { useStill } from "@/lib/use-still";
 import { SERVICE_EVENT, type ServiceChoice } from "./quote-form";
 import { RibbonMark } from "./ribbon-line";
+import Spotlight from "./spotlight";
 import { Sign } from "./try-it/business-art";
 import Found from "./try-it/found";
 import OrderDot from "./try-it/order-dot";
@@ -38,7 +41,7 @@ export default function TryIt() {
   // A sent order sets off once the owner's list can be seen: its heading and first row, where the new one lands, clear
   // of the menu and the phone bar. Scrolled out of sight, it waits again. A layout effect, so that when the list is
   // already in sight the button for going there never flashes up.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const heading = document.getElementById("try-order-to");
     const list = document.getElementById("try-owner-list");
     if (state.phase !== "sent" || !heading || !list) return;
@@ -173,20 +176,43 @@ export default function TryIt() {
             </div>
 
             <div>
-              <div ref={sign}>
-                <Sign id={b.id} name={name} />
+              <div ref={sign} className="overflow-hidden">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={b.id}
+                    initial={still ? false : { opacity: 0.2, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={still ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                    transition={still ? { duration: 0.01 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                  >
+                    <Sign id={b.id} name={name} />
+                  </motion.div>
+                </AnimatePresence>
               </div>
               <fieldset className="mt-5">
                 <legend className="text-[0.95rem] font-medium text-ink">Show me a</legend>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {businesses.map((x) => (
-                    <label key={x.id} className="cursor-pointer">
-                      <input type="radio" name="try-type" value={x.id} checked={x.id === b.id} onChange={() => act({ type: "business", id: x.id })} className="peer sr-only" />
-                      <span className="inline-flex min-h-11 items-center rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] text-ink transition-colors duration-200 peer-checked:border-champagne peer-checked:bg-champagne peer-checked:font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink hover:border-ink/40">
-                        {x.label}
-                      </span>
-                    </label>
-                  ))}
+                  {businesses.map((x) => {
+                    const active = x.id === b.id;
+                    return (
+                      <label key={x.id} className="relative cursor-pointer">
+                        <input type="radio" name="try-type" value={x.id} checked={active} onChange={() => act({ type: "business", id: x.id })} className="peer sr-only" />
+                        <span className="relative inline-flex min-h-11 items-center rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] text-ink transition-colors duration-200 peer-checked:border-champagne peer-checked:font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink hover:border-ink/40">
+                          {active && !still ? (
+                            <motion.span
+                              layoutId="try-type-pill"
+                              aria-hidden="true"
+                              transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                              className="absolute inset-0 rounded-full bg-champagne"
+                            />
+                          ) : active ? (
+                            <span aria-hidden="true" className="absolute inset-0 rounded-full bg-champagne" />
+                          ) : null}
+                          <span className="relative z-10">{x.label}</span>
+                        </span>
+                      </label>
+                    );
+                  })}
                 </div>
               </fieldset>
             </div>
@@ -209,19 +235,24 @@ export default function TryIt() {
             {state.phase === "arrived" ? `New in ${b.ownerTitle}: ${b.items[state.item].name}. It is first in the list. ${b.counter.label}: ${counterOf(state)}.` : null}
           </p>
 
-          <div className="relative mt-20 rounded-card border border-line bg-raised p-6 text-center shadow-soft sm:p-10">
+          <Spotlight className="relative mt-20 rounded-card border border-line bg-raised p-6 text-center shadow-soft sm:p-10">
             <RibbonMark line="a" className="top-0 -left-2.5 sm:-left-4 lg:left-1/2" />
-            <h3 className="text-[clamp(1.25rem,2.4vw,1.5rem)] leading-tight [overflow-wrap:anywhere] text-ink">
+            <h3 className="relative z-10 text-[clamp(1.25rem,2.4vw,1.5rem)] leading-tight [overflow-wrap:anywhere] text-ink">
               What should we help <span className="text-gold-text">{name}</span> with first?
             </h3>
-            <div className="mt-6 grid gap-2.5 sm:flex sm:flex-wrap sm:justify-center">
+            <div className="relative z-10 mt-6 grid gap-2.5 sm:flex sm:flex-wrap sm:justify-center">
               {[...services.map((s) => ({ id: s.id, name: s.name })), { id: "not-sure", name: "Not sure yet" }].map((s) => (
-                <button key={s.id} type="button" onClick={(e) => chooseService(s.id, e.detail === 0)} className="min-h-11 cursor-pointer rounded-full border border-line-strong bg-bg px-5 text-[0.95rem] text-ink transition-colors duration-200 hover:border-champagne hover:bg-champagne-wash">
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={(e) => chooseService(s.id, e.detail === 0)}
+                  className="min-h-11 cursor-pointer rounded-full border border-line-strong bg-bg px-5 text-[0.95rem] text-ink transition-[background-color,border-color,transform] duration-200 ease-out-quart hover:-translate-y-0.5 hover:border-champagne hover:bg-champagne-wash active:translate-y-0"
+                >
                   {s.name}
                 </button>
               ))}
             </div>
-          </div>
+          </Spotlight>
         </div>
       </div>
     </section>

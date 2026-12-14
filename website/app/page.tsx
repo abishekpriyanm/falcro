@@ -1,21 +1,24 @@
 /*
   Falcro Groups, one page, after the reference mock (2026-12-10): cream, ink and bronze gold.
-  No photographs, by the client's request: the page is type, the gold ribbon, the step wave and the logo mark.
+  No photographs, by the client's request: the page is type, the gold ribbon, the step wave and the logo mark. The work
+  section is the exception: it shows screens of what was built.
   Left out on purpose: WhatsApp as a contact channel, and any claim the team has not confirmed. The work section appears
   once lib/content.ts holds a real project.
 */
 import { ArrowDown, ArrowRight, Mail, Phone } from "lucide-react";
-import { company, facts, hero, nav, nextSteps, projects, reasons, services, steps } from "@/lib/content";
+import { company, facts, hero, nav, nextSteps, projects, services, steps } from "@/lib/content";
 import Nav, { Logo } from "@/components/nav";
 import Process from "@/components/process";
 import QuoteForm from "@/components/quote-form";
 import HeroRibbon from "@/components/hero-ribbon";
+import HeroStage from "@/components/hero-stage";
 import Magnet from "@/components/magnet";
 import Services from "@/components/services";
-import Growth from "@/components/growth";
 import Work from "@/components/work";
+import WhyFalcro from "@/components/why-falcro";
 import Faq from "@/components/faq";
 import RibbonLine from "@/components/ribbon-line";
+import Spotlight from "@/components/spotlight";
 import TryIt from "@/components/try-it";
 import { Button } from "@/components/ui/button";
 
@@ -46,22 +49,19 @@ export default function Home() {
       <Nav />
 
       <main id="main">
-        {/* HERO: the gold infinity ribbon behind centred words. It draws itself first, then the words arrive. */}
-        <section id="top" aria-labelledby="hero-h" className="relative isolate overflow-hidden">
-          <div aria-hidden="true" className="hero-haze pointer-events-none absolute inset-0 -z-20" />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(to_bottom,#000_62%,transparent_96%)]"
-          >
+        {/* HERO: the gold infinity ribbon behind centred words, with scroll-linked depth */}
+        <HeroStage
+          ribbon={
             <div className="pointer-events-none absolute top-[53%] sm:top-[73%] lg:top-[61%] left-1/2 aspect-square w-[226vw] sm:w-[150vw] lg:w-[min(142svh,1290px)] -translate-x-1/2 -translate-y-1/2 opacity-92 sm:opacity-95 lg:opacity-100">
               <HeroRibbon />
             </div>
-          </div>
-          <Container className="relative flex flex-col items-center pt-16 pb-16 text-center sm:pt-24 lg:min-h-[min(calc(100svh-72px),760px)] lg:justify-center lg:pt-16">
-            <div aria-hidden="true" className="hero-pool pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[92%] w-[min(112%,1020px)] -translate-x-1/2 -translate-y-1/2 sm:h-[86%]" />
+          }
+        >
+          <Container className="relative flex flex-col items-center pt-14 pb-14 text-center sm:pt-20 sm:pb-16 lg:min-h-[min(calc(100svh-144px),720px)] lg:justify-center lg:pt-12">
+            <div aria-hidden="true" className="hero-pool pointer-events-none absolute top-1/2 left-1/2 -z-10 h-[86%] w-[min(104%,920px)] -translate-x-1/2 -translate-y-1/2 sm:h-[82%]" />
             <h1
               id="hero-h"
-              className="text-[clamp(2rem,min(9.6vw,9.4svh),5.25rem)] leading-[1.03] font-bold tracking-[-0.034em] text-ink"
+              className="text-[clamp(2.05rem,min(5.6vw,6.8svh),4.25rem)] leading-[1.04] font-bold tracking-[-0.032em] text-ink"
               aria-label={hero.headline.join(" ")}
             >
               {hero.headline.map((line, l) => (
@@ -76,10 +76,10 @@ export default function Home() {
                 </span>
               ))}
             </h1>
-            <p className="rise-in mt-6 max-w-[38rem] text-[1.08rem] leading-relaxed text-ink-soft sm:text-[1.2rem]" style={{ ["--d" as string]: "820ms" }}>
+            <p className="rise-in mt-5 max-w-[38rem] text-[1.05rem] leading-relaxed text-ink-soft sm:text-[1.18rem]" style={{ ["--d" as string]: "200ms" }}>
               {hero.text}
             </p>
-            <div className="rise-in mt-9 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center" style={{ ["--d" as string]: "940ms" }}>
+            <div className="rise-in mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center" style={{ ["--d" as string]: "260ms" }}>
               <Magnet className="w-full sm:w-auto">
                 <Button asChild size="lg" className="w-full sm:w-auto">
                   <a href="#quote">
@@ -96,13 +96,13 @@ export default function Home() {
               </Button>
             </div>
           </Container>
-        </section>
+        </HeroStage>
 
         {/* FACTS: checkable statements, no counts */}
         <Container>
           <ul
             aria-label="About Falcro Groups"
-            className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-line-strong py-4 text-center text-[0.95rem] leading-snug text-ink sm:grid-cols-4 lg:flex lg:justify-center lg:gap-x-6 lg:py-5"
+            className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-line-strong py-4 text-center text-[0.95rem] leading-snug text-ink lg:flex lg:justify-center lg:gap-x-6 lg:py-5"
           >
             {facts.map((f, i) => (
               <li key={f} className="flex items-center justify-center gap-6">
@@ -117,70 +117,35 @@ export default function Home() {
           <TryIt />
         </RibbonLine>
 
-        {/* SELECTED PROJECTS: only real ones, from lib/content.ts */}
+        {/* OUR WORK: only real ones, from lib/content.ts. Its own band, so real work never reads as part of the sample above */}
         {projects.length ? (
-          <section id="work" aria-labelledby="work-h" className="pt-12 pb-20 sm:pt-16 sm:pb-28">
+          <section id="work" aria-labelledby="work-h" className="mt-4 bg-surface py-20 sm:mt-12 sm:py-24">
             <Container>
-              <SectionHead id="work-h" title="Selected projects" />
+              <SectionHead id="work-h" title="Our work" />
               <Work projects={projects} />
             </Container>
           </section>
         ) : null}
 
         {/* WHAT WE BUILD */}
-        <section id="services" aria-labelledby="services-h" className="pt-12 pb-20 sm:pt-16 sm:pb-28">
+        <section id="services" aria-labelledby="services-h" className={`pb-20 sm:pb-28 ${projects.length ? "pt-20 sm:pt-28" : "pt-12 sm:pt-16"}`}>
           <Container>
             <SectionHead id="services-h" title="What we build" />
             <Services />
           </Container>
         </section>
 
-        {/* HOW THEY WORK TOGETHER: the one deeper-coloured band on the page */}
-        <section id="growth" aria-labelledby="growth-h" className="overflow-hidden bg-sand py-20 sm:py-28">
-          <Container>
-            <div className="mb-12 grid gap-4 sm:mb-16 lg:grid-cols-3 lg:items-end lg:gap-8">
-              <h2 id="growth-h" className="text-[clamp(2rem,4vw,3.25rem)] leading-[1.06] tracking-[-0.03em] text-ink lg:col-span-2">
-                How we help a business grow
-              </h2>
-              <p className="text-[1.08rem] text-balance text-ink">
-                Three stages, shown through one sample bakery. You may need one of them, or all three.
-              </p>
-            </div>
-            <Growth />
-          </Container>
-        </section>
-
         {/* WHY FALCRO: the name and the mark say it first */}
         <section id="why" aria-labelledby="why-h" className="py-20 sm:py-28">
           <Container>
-            <div className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <img src="/falcro-mark.png" alt="The Falcro mark: a bronze bird flying through a ring" width={510} height={440} loading="lazy" className="mx-auto w-[min(62vw,19rem)] lg:w-full lg:max-w-[26rem]" />
-              </div>
-              <div className="lg:col-span-7">
-                <h2 id="why-h" className="text-[clamp(1.9rem,3.5vw,2.85rem)] leading-[1.08] tracking-[-0.03em] text-ink">
-                  <span className="sm:block">Fast like the falcon.</span> <span className="sm:block">Knowledgeable like the crow.</span>
-                </h2>
-                <p className="mt-4 max-w-[56ch] text-[1.08rem] text-ink-soft">
-                  Our name is Fal and Cro, and it is the standard we hold ourselves to. This is what you can count on in every project.
-                </p>
-                <ul className="mt-10 grid gap-x-10 gap-y-8 sm:grid-cols-2">
-                  {reasons.map((r) => (
-                    <li key={r.title}>
-                      <h3 className="text-[1.2rem] leading-snug text-ink">{r.title}</h3>
-                      <p className="mt-1.5 max-w-[36ch] text-ink-soft">{r.body}</p>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+            <WhyFalcro />
           </Container>
         </section>
 
         {/* HOW WE WORK */}
         <section id="process" aria-labelledby="process-h" className="pt-4 pb-20 sm:pt-8 sm:pb-28">
           <Container>
-            <SectionHead id="process-h" centred title="How a project with us goes" lead="Six steps, from the first talk to support after launch. You always know what comes next." />
+            <SectionHead id="process-h" centred title="How a project with us goes" lead="Six steps. You always know what comes next." />
             <Process steps={steps} />
           </Container>
         </section>
@@ -218,9 +183,9 @@ export default function Home() {
                 </h2>
                 <p className="mt-4 max-w-[38ch] text-[1.08rem] text-ink-soft">A few lines are enough. We will ask about the rest when we talk.</p>
               </div>
-              <div id="quote-form" className="rounded-card border border-line bg-raised p-5 shadow-soft sm:p-10 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
+              <Spotlight id="quote-form" className="rounded-card border border-line bg-raised p-5 shadow-soft sm:p-10 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
                 <QuoteForm />
-              </div>
+              </Spotlight>
               <div className="mt-4 lg:col-span-5 lg:mt-0">
                 <h3 className="text-[1.2rem] text-ink">What happens next</h3>
                 <ol className="mt-4 grid max-w-[44ch] gap-4">

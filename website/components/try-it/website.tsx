@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowRight, Check, Lock } from "lucide-react";
 import { initials, type Business } from "@/lib/demo";
 import { cn } from "@/lib/utils";
+import Spotlight from "../spotlight";
 import { Banner } from "./business-art";
 import { SampleNote, StageHead } from "./stage-head";
 
@@ -82,20 +83,20 @@ export default function Website({
   const selected = b.items[item] ?? b.items[0];
 
   return (
-    <article className="flex min-w-0 flex-col rounded-card border border-line bg-raised p-5 shadow-soft sm:p-6">
+    <article className="flex min-w-0 flex-col border-t border-line-strong pt-6">
       <StageHead n={2} name="Convert visitors">{b.words.website}</StageHead>
 
       <figure className="mt-5 flex min-w-0 flex-1 flex-col justify-between">
         <SampleNote>{b.words.caption}</SampleNote>
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-inner border border-line-strong bg-bg">
+        <Spotlight className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-card border border-line-strong bg-raised shadow-soft">
           {/* Browser bar showing the business name, never a made-up web address */}
-          <div className="flex min-w-0 items-center gap-2 border-b border-line bg-surface/80 px-3.5 py-2.5">
+          <div className="relative z-10 flex min-w-0 items-center gap-2 border-b border-line bg-surface/80 px-3.5 py-2.5">
             <div aria-hidden="true" className="flex shrink-0 items-center gap-1.5">
               {[0, 1, 2].map((dot) => (
                 <span key={dot} className="size-2.5 rounded-full bg-line-strong" />
               ))}
             </div>
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-1 text-[13px] text-ink">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-raised px-3 py-1 text-[13px] text-ink">
               <Lock className="size-3.5 shrink-0 text-champagne-ink" strokeWidth={2} aria-hidden="true" />
               <span className="min-w-0 truncate font-medium">{name}</span>
             </div>
@@ -103,7 +104,7 @@ export default function Website({
 
           <Banner id={b.id} />
 
-          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
+          <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex min-w-0 items-start gap-3 border-b border-line pb-4">
                 <span
@@ -140,11 +141,11 @@ export default function Website({
                         />
                         <span
                           className={cn(
-                            "flex min-h-12 items-center justify-between gap-3 rounded-inner border px-3.5 py-2.5 transition-colors duration-150",
+                            "flex min-h-12 items-center justify-between gap-3 rounded-inner px-3.5 py-2.5 transition-colors duration-150",
                             "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink",
                             checked
-                              ? "border-champagne bg-champagne-wash/80 font-medium text-ink"
-                              : "border-line-strong bg-raised text-ink hover:border-champagne/70 hover:bg-champagne-wash/30",
+                              ? "bg-champagne-wash font-medium text-ink ring-1 ring-champagne"
+                              : "bg-surface/65 text-ink hover:bg-champagne-wash/40",
                             sent && !checked && "opacity-60",
                           )}
                         >
@@ -172,7 +173,7 @@ export default function Website({
             <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 pt-1">
               {!sent ? (
                 <>
-                  <div className="flex h-12 items-center justify-between gap-3 rounded-inner border border-line bg-surface/65 px-3.5 text-[13.5px]">
+                  <div className="flex h-12 items-center justify-between gap-3 rounded-inner bg-surface/65 px-3.5 text-[13.5px]">
                     <span className="text-ink-soft">Selected</span>
                     {/* on a very narrow phone the name is shortened, never the price */}
                     <span className="flex min-w-0 font-medium text-ink tabular">
@@ -228,7 +229,7 @@ export default function Website({
               )}
             </div>
           </div>
-        </div>
+        </Spotlight>
       </figure>
     </article>
   );

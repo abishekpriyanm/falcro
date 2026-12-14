@@ -1,14 +1,17 @@
 "use client";
 
-import { motion } from "motion/react";
-import { SHOWN_WHEN_STILL, staggerItem } from "./reveal";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { useStill } from "@/lib/use-still";
+import { cn } from "@/lib/utils";
+import Spotlight from "./spotlight";
 
 type Step = { name: string; body: string };
 
 /*
-  The six steps on one gold wave. Desktop: the wave runs left to right through six nodes, high and low in turn;
-  it draws itself once when it scrolls into view, or is simply there with reduced motion.
-  Below 1024px: the same steps down a single gold line.
+  The six steps on one gold wave. Every step starts visible (never trapped at opacity: 0);
+  hovering, clicking or focusing any node slides the active bronze marker along the wave and highlights its detail.
 */
 
 const W = 1200;
@@ -16,7 +19,9 @@ const H = 90;
 const HIGH = 22;
 const LOW = 62;
 
-// a smooth path through the node centres, flat at each node
+const NODE =
+  "grid size-9 place-items-center rounded-full border font-medium tabular transition-[background-color,border-color,color,transform,box-shadow] duration-250 ease-out-quart";
+
 function wave() {
   const xs = Array.from({ length: 6 }, (_, i) => ((i + 0.5) / 6) * W);
   const ys = xs.map((_, i) => (i % 2 === 0 ? HIGH : LOW));
@@ -29,68 +34,184 @@ function wave() {
   return d;
 }
 
+const WAVE_PATH = wave();
+const PROGRESS_TARGETS = [0.1, 0.27, 0.44, 0.61, 0.78, 1];
+
 export default function Process({ steps }: { steps: Step[] }) {
+  const [active, setActive] = useState(0);
+  const still = useStill();
+  const current = steps[active] ?? steps[0];
+
+  const move = (dir: -1 | 1) => {
+    setActive((i) => (i + dir + steps.length) % steps.length);
+  };
+
   return (
     <>
       {/* desktop */}
       <div className="relative hidden pt-4 lg:block">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[90px] w-full overflow-visible" aria-hidden="true">
           <defs>
-            <linearGradient id="wave-gold" x1="0" x2="1" y1="0" y2="0">
+            <linearGradient id="wave-gold-track" x1="0" x2="1" y1="0" y2="0">
               <stop offset="0" stopColor="#c68b40" stopOpacity="0" />
-              <stop offset="0.08" stopColor="#c68b40" />
-              <stop offset="0.5" stopColor="#e0b46e" />
-              <stop offset="0.92" stopColor="#b47a32" />
+              <stop offset="0.08" stopColor="#c68b40" stopOpacity="0.28" />
+              <stop offset="0.92" stopColor="#b47a32" stopOpacity="0.28" />
               <stop offset="1" stopColor="#b47a32" stopOpacity="0" />
             </linearGradient>
+            <linearGradient id="wave-gold-active" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0" stopColor="#c68b40" stopOpacity="0.2" />
+              <stop offset="0.1" stopColor="#c68b40" />
+              <stop offset="0.5" stopColor="#e0b46e" />
+              <stop offset="1" stopColor="#a8722f" />
+            </linearGradient>
           </defs>
-          <motion.path d={wave()} fill="none" stroke="url(#wave-gold)" strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="motion-reduce:[stroke-dasharray:none]!" initial={{ pathLength: 0 }} whileInView={{ pathLength: 1 }} viewport={{ once: true, margin: "-15% 0px" }} transition={{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }} />
+          <path d={WAVE_PATH} fill="none" stroke="url(#wave-gold-track)" strokeWidth="2.25" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+          <motion.path
+            d={WAVE_PATH}
+            fill="none"
+            stroke="url(#wave-gold-active)"
+            strokeWidth="2.75"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+            initial={false}
+            animate={{ pathLength: PROGRESS_TARGETS[active] ?? 1 }}
+            transition={still ? { duration: 0.01 } : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          />
         </svg>
 
-        <motion.ol
-          data-reveal
-          className="grid grid-cols-6"
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, margin: "-15% 0px" }}
-          variants={{ hidden: {}, show: { transition: { staggerChildren: 0.12, delayChildren: 0.2 } } }}
-        >
-          {steps.map((s, i) => (
-            <motion.li key={s.name} variants={staggerItem} className={`group relative px-2 text-center ${SHOWN_WHEN_STILL}`}>
-              {/* the node sits on the wave above its label */}
-              <span
-                aria-hidden="true"
-                className="absolute left-1/2 grid size-[26px] -translate-x-1/2 place-items-center rounded-full border-2 border-champagne bg-bg shadow-[0_0_0_5px_rgb(198_139_64/0.12),0_4px_12px_-4px_rgb(138_95_36/0.5)] transition-transform duration-300 ease-out-quart group-hover:scale-110"
-                style={{ top: `${(i % 2 === 0 ? HIGH : LOW) - 13 - H}px` }}
+        <ol className="grid grid-cols-6">
+          {steps.map((s, i) => {
+            const reached = i <= active;
+            const selected = i === active;
+            return (
+              <li key={s.name} className="relative px-2 text-center">
+                <button
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setActive(i)}
+                  onMouseEnter={() => setActive(i)}
+                  className="group relative flex w-full cursor-pointer flex-col items-center rounded-inner px-1 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  {/* the node sits on the wave above its label */}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute left-1/2 -translate-x-1/2",
+                      NODE,
+                      selected
+                        ? "scale-115 border-champagne bg-champagne text-ink shadow-[0_8px_18px_-8px_rgb(138_95_36/0.65)]"
+                        : reached
+                          ? "border-champagne bg-champagne-wash text-champagne-ink"
+                          : "border-champagne/60 bg-raised text-champagne-ink group-hover:border-champagne group-hover:bg-champagne-wash",
+                    )}
+                    style={{ top: `${(i % 2 === 0 ? HIGH : LOW) - 18 - H}px` }}
+                  >
+                    {i + 1}
+                  </span>
+                  <h3
+                    className={cn(
+                      "mt-5 text-[1.15rem] leading-snug whitespace-nowrap transition-colors",
+                      selected ? "text-ink" : "text-ink-soft group-hover:text-ink",
+                    )}
+                  >
+                    <span className="sr-only">{i + 1}. </span>
+                    {s.name}
+                  </h3>
+                  <p className="mx-auto mt-1.5 max-w-[22ch] text-[0.95rem] leading-normal text-ink-soft">{s.body}</p>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* Interactive step focus bar */}
+        <Spotlight className="mt-8 rounded-card border border-line bg-raised px-6 py-4 shadow-soft">
+          <div className="relative z-10 flex items-center justify-between gap-6">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={current.name}
+                initial={still ? false : { opacity: 0.35, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="flex min-w-0 items-center gap-4"
               >
-                <span className="size-2.5 rounded-full bg-champagne" />
-              </span>
-              <h3 className="mt-6 font-display text-[1rem] font-bold whitespace-nowrap text-ink">
-                {i + 1}. {s.name}
-              </h3>
-              <p className="mx-auto mt-1.5 max-w-[22ch] text-[0.95rem] leading-snug text-ink-soft">{s.body}</p>
-            </motion.li>
-          ))}
-        </motion.ol>
+                <span className="inline-flex shrink-0 items-center rounded-full bg-champagne-wash px-3 py-1 font-mono text-[0.82rem] font-medium text-champagne-ink tabular">
+                  Step {active + 1} of {steps.length}
+                </span>
+                <p className="truncate font-display text-[1.08rem] font-bold text-ink">{current.name}</p>
+                <p className="truncate text-[0.98rem] text-ink-soft">{current.body}</p>
+              </motion.div>
+            </AnimatePresence>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => move(-1)}
+                aria-label="Previous step"
+                className="grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong bg-bg text-ink transition-colors hover:border-champagne hover:bg-champagne-wash"
+              >
+                <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => move(1)}
+                aria-label="Next step"
+                className="grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong bg-bg text-ink transition-colors hover:border-champagne hover:bg-champagne-wash"
+              >
+                <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+              </button>
+            </div>
+          </div>
+        </Spotlight>
       </div>
 
       {/* below 1024px */}
-      <ol className="relative grid gap-8 pl-12 lg:hidden">
-        <span aria-hidden className="absolute top-2 bottom-2 left-[12px] w-px bg-gradient-to-b from-champagne/0 via-champagne to-champagne/0" />
-        {steps.map((s, i) => (
-          <li key={s.name} className="relative">
-            <span
-              aria-hidden
-              className="absolute top-0 -left-12 grid size-[25px] place-items-center rounded-full border-2 border-champagne bg-bg shadow-[0_0_0_5px_rgb(198_139_64/0.12)]"
-            >
-              <span className="size-2 rounded-full bg-champagne" />
-            </span>
-            <h3 className="font-display text-[1rem] font-bold text-ink">
-              {i + 1}. {s.name}
-            </h3>
-            <p className="mt-1 text-ink-soft">{s.body}</p>
-          </li>
-        ))}
+      <ol className="relative grid gap-6 pl-[3.25rem] lg:hidden">
+        <span aria-hidden className="absolute top-2 bottom-2 left-[18px] w-px bg-champagne/30" />
+        <motion.span
+          aria-hidden
+          initial={false}
+          animate={{ scaleY: (active + 1) / steps.length }}
+          transition={still ? { duration: 0.01 } : { duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          className="absolute top-2 bottom-2 left-[18px] w-[2px] origin-top bg-champagne"
+        />
+        {steps.map((s, i) => {
+          const selected = i === active;
+          const reached = i <= active;
+          return (
+            <li key={s.name} className="relative">
+              <button
+                type="button"
+                aria-pressed={selected}
+                onClick={() => setActive(i)}
+                className={cn(
+                  "block w-full cursor-pointer rounded-inner px-3.5 py-2.5 text-left transition-[background-color,box-shadow] duration-250 ease-out-quart",
+                  selected ? "bg-raised shadow-soft" : "hover:bg-raised/60",
+                )}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute top-2 -left-[3.25rem]",
+                    NODE,
+                    selected
+                      ? "border-champagne bg-champagne text-ink"
+                      : reached
+                        ? "border-champagne bg-champagne-wash text-champagne-ink"
+                        : "border-champagne/60 bg-raised text-champagne-ink",
+                  )}
+                >
+                  {i + 1}
+                </span>
+                <h3 className="text-[1.15rem] leading-snug text-ink">
+                  <span className="sr-only">{i + 1}. </span>
+                  {s.name}
+                </h3>
+                <p className="mt-1 text-ink-soft">{s.body}</p>
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </>
   );

@@ -1,7 +1,8 @@
 "use client";
 
-import { memo, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { isSettled, lengthAtY, ribbonSamples, strandOutline, type Point, type RibbonSample } from "@/lib/ribbon-path";
+import { useIsomorphicLayoutEffect } from "@/lib/use-isomorphic-layout-effect";
 import { useStill } from "@/lib/use-still";
 
 /*
@@ -57,7 +58,7 @@ const Ribbon = memo(function Ribbon({ line: { name, samples, pieces }, wrap, sti
   const started = useRef(false); // already drawn once; a new layout must not replay it
 
   // draw it down to where the reader is
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const el = wrap.current;
     if (!el || !group.current) return;
     const paths = group.current.querySelectorAll("path");
@@ -127,7 +128,7 @@ export default function RibbonLine({ children }: { children: ReactNode }) {
   const still = useStill();
 
   // work the lines out from the marks, and again whenever the layout changes size
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const el = wrap.current;
     if (!el) return;
     let raf = 0;

@@ -1,49 +1,631 @@
-import { ArrowRight, Check } from "lucide-react";
-import { services } from "@/lib/content";
+"use client";
+
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import {
+  AppWindow,
+  ArrowRight,
+  Bot,
+  Check,
+  FileSpreadsheet,
+  MapPin,
+  MapPinned,
+  MessageSquare,
+  Monitor,
+  PackageCheck,
+  Smartphone,
+  Sparkles,
+  SwatchBook,
+  TabletSmartphone,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react";
+import { services, type Service } from "@/lib/content";
+import { scrollToId } from "@/lib/scroll";
+import { useStill } from "@/lib/use-still";
+import { cn } from "@/lib/utils";
+import { SERVICE_EVENT, type ServiceChoice } from "./quote-form";
+import Spotlight from "./spotlight";
 import { Button } from "./ui/button";
 
+const serviceIcons: Record<string, LucideIcon> = {
+  websites: AppWindow,
+  apps: TabletSmartphone,
+  ai: Sparkles,
+  design: SwatchBook,
+  seo: MapPinned,
+};
+
 /*
-  What we build: the five services as one plain list, everything readable without opening anything.
-  Each row keeps its #svc-<id> anchor, which the menu and the footer link to.
+  What we build: an interactive master-detail explorer paired with a live visual stage for each service.
+  Every #svc-<id> anchor stays intact; clicking any link to #svc-<id> activates and reveals that service.
 */
 export default function Services() {
+  const [activeId, setActiveId] = useState<string>(services[0].id);
+  const still = useStill();
+
+  useEffect(() => {
+    const syncFromHash = () => {
+      const h = window.location.hash;
+      if (h.startsWith("#svc-")) {
+        const id = h.slice(5);
+        if (services.some((s) => s.id === id)) setActiveId(id);
+      }
+    };
+    const onHashLink = (e: MouseEvent) => {
+      const link = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#svc-"]');
+      if (!link) return;
+      const id = link.hash.slice(5);
+      if (services.some((s) => s.id === id)) setActiveId(id);
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    window.addEventListener("click", onHashLink);
+    return () => {
+      window.removeEventListener("hashchange", syncFromHash);
+      window.removeEventListener("click", onHashLink);
+    };
+  }, []);
+
+  const activeService = services.find((s) => s.id === activeId) ?? services[0];
+
+  const requestQuote = (id: string) => {
+    window.dispatchEvent(new CustomEvent<ServiceChoice>(SERVICE_EVENT, { detail: { service: id } }));
+    history.replaceState(null, "", `?service=${id}#quote`);
+    scrollToId("quote-form");
+  };
+
   return (
-    <div>
-      {services.map((s) => (
-        <article
-          key={s.id}
-          id={`svc-${s.id}`}
-          aria-labelledby={`svc-${s.id}-h`}
-          className="grid gap-x-8 gap-y-5 border-t border-line-strong py-8 sm:py-10 lg:grid-cols-12"
-        >
-          <div className="lg:col-span-4">
-            <h3 id={`svc-${s.id}-h`} className="text-[clamp(1.5rem,2.5vw,2rem)] leading-[1.12] tracking-[-0.025em] text-ink">
-              {s.name}
-            </h3>
-            <p className="mt-2 max-w-[34ch] text-[1.08rem] text-ink-soft">{s.headline}</p>
+    <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-12">
+      {/* Service selector list (each article keeps its #svc-<id> anchor) */}
+      <div className="grid gap-3 lg:col-span-6">
+        {services.map((s) => {
+          const isActive = s.id === activeId;
+          const Icon = serviceIcons[s.id] ?? AppWindow;
+          return (
+            <article
+              key={s.id}
+              id={`svc-${s.id}`}
+              aria-labelledby={`svc-${s.id}-h`}
+              className={cn(
+                "scroll-mt-24 rounded-card border transition-[background-color,border-color,box-shadow] duration-250 ease-out-quart",
+                isActive ? "border-champagne bg-raised shadow-soft" : "border-line bg-surface/55 hover:border-line-strong hover:bg-raised/80",
+              )}
+            >
+              <button
+                type="button"
+                aria-expanded={isActive}
+                aria-controls={`svc-panel-${s.id}`}
+                onClick={() => setActiveId(s.id)}
+                className="flex w-full cursor-pointer items-start justify-between gap-4 p-5 text-left sm:p-6"
+              >
+                <div className="flex min-w-0 items-start gap-3.5">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-0.5 grid size-10 shrink-0 place-items-center rounded-inner border transition-colors duration-200",
+                      isActive ? "border-champagne bg-champagne text-ink" : "border-line-strong bg-raised text-champagne-ink",
+                    )}
+                  >
+                    <Icon className="size-5" strokeWidth={1.75} />
+                  </span>
+                  <div className="min-w-0">
+                    <h3 id={`svc-${s.id}-h`} className="text-[clamp(1.25rem,2vw,1.5rem)] leading-[1.15] tracking-[-0.02em] text-ink">
+                      {s.name}
+                    </h3>
+                    <p className="mt-1.5 text-[0.98rem] leading-snug text-ink-soft">{s.headline}</p>
+                  </div>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "mt-1 grid size-8 shrink-0 place-items-center rounded-full border transition-transform duration-300 ease-out-quart",
+                    isActive ? "rotate-90 border-champagne bg-champagne-wash text-ink" : "border-line-strong bg-raised text-slate",
+                  )}
+                >
+                  <ArrowRight className="size-4" strokeWidth={1.75} />
+                </span>
+              </button>
+
+              <div
+                id={`svc-panel-${s.id}`}
+                aria-hidden={!isActive}
+                className={cn(
+                  "grid transition-[grid-template-rows,opacity] duration-300 ease-out-expo",
+                  isActive ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+                )}
+              >
+                <div className="overflow-hidden">
+                  <div className="border-t border-line px-5 pt-4 pb-6 sm:px-6">
+                    <ul className="grid gap-2.5">
+                      {s.points.map((p) => (
+                        <li key={p} className="grid grid-cols-[18px_1fr] gap-3 text-[0.98rem] leading-normal text-ink">
+                          <Check className="mt-[0.22em] size-[18px] text-champagne-ink" strokeWidth={2} aria-hidden />
+                          <span>{p}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-4 rounded-inner bg-surface/75 px-3.5 py-2.5 text-[0.92rem] leading-normal text-ink-soft">
+                      <span className="font-medium text-ink">Good for: </span>
+                      {s.goodFor}
+                    </p>
+
+                    {/* On mobile/tablet, show the interactive preview directly inside the active card */}
+                    {isActive ? (
+                      <div className="mt-5 lg:hidden">
+                        <ServicePreview service={s} still={still} />
+                      </div>
+                    ) : null}
+
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={() => requestQuote(s.id)}
+                        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-champagne px-5 text-[0.95rem] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.28)] transition-colors hover:bg-champagne-hover"
+                      >
+                        Request {s.name.toLowerCase()} quote
+                        <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+
+        <div className="mt-3 flex flex-col gap-4 rounded-card border border-line bg-surface/55 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[1rem] text-ink-soft">Choose one, or combine them. Every service starts with a free quote.</p>
+          <Button asChild size="md" className="w-full shrink-0 sm:w-auto">
+            <a href="#quote">
+              Get a free quote
+              <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
+            </a>
+          </Button>
+        </div>
+      </div>
+
+      {/* Desktop sticky interactive preview stage */}
+      <div className="hidden lg:sticky lg:top-24 lg:col-span-6 lg:block">
+        <Spotlight className="overflow-hidden rounded-card border border-line-strong bg-raised p-6 shadow-lift">
+          <div className="relative z-10">
+            <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
+              <div>
+                <p className="font-mono text-[0.78rem] tracking-[0.06em] text-champagne-ink uppercase">Interactive preview</p>
+                <p className="mt-0.5 font-display text-[1.2rem] font-bold tracking-[-0.015em] text-ink">{activeService.name}</p>
+              </div>
+              <span className="rounded-full bg-champagne-wash px-3 py-1 text-[0.82rem] font-medium text-ink">Try clicking inside</span>
+            </div>
+
+            <div className="relative mt-5">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={activeService.id}
+                  initial={still ? false : { opacity: 0.5, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={still ? { opacity: 0 } : { opacity: 0.25, transition: { duration: 0.08 } }}
+                  transition={still ? { duration: 0.01 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <ServicePreview service={activeService} still={still} />
+                </motion.div>
+              </AnimatePresence>
+            </div>
           </div>
-          <ul className="grid content-start gap-2.5 lg:col-span-5">
-            {s.points.map((p) => (
-              <li key={p} className="grid grid-cols-[18px_1fr] gap-3 leading-normal text-ink">
-                <Check className="mt-[0.22em] size-[18px] text-champagne-ink" strokeWidth={2} aria-hidden />
-                <span>{p}</span>
-              </li>
+        </Spotlight>
+      </div>
+    </div>
+  );
+}
+
+function ServicePreview({ service, still }: { service: Service; still: boolean }) {
+  switch (service.id) {
+    case "websites":
+      return <WebsitesPreview still={still} />;
+    case "apps":
+      return <AppsPreview still={still} />;
+    case "ai":
+      return <AiBeamPreview still={still} />;
+    case "design":
+      return <DesignPreview still={still} />;
+    case "seo":
+      return <SeoPreview still={still} />;
+    default:
+      return null;
+  }
+}
+
+/* 1. Websites: interactive desktop/mobile viewport + live offer text toggle */
+function WebsitesPreview({ still }: { still: boolean }) {
+  const [device, setDevice] = useState<"desktop" | "phone">("desktop");
+  const [edited, setEdited] = useState(false);
+
+  return (
+    <div className="rounded-inner bg-bg p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-full border border-line-strong bg-raised p-1">
+          {(["desktop", "phone"] as const).map((mode) => {
+            const on = device === mode;
+            return (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setDevice(mode)}
+                className={cn(
+                  "relative inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.82rem] transition-colors",
+                  on ? "font-medium text-ink" : "text-ink-soft hover:text-ink",
+                )}
+              >
+                {on ? (
+                  <motion.span
+                    layoutId="svc-web-dev"
+                    transition={still ? { duration: 0.01 } : { type: "spring", stiffness: 400, damping: 32 }}
+                    className="absolute inset-0 rounded-full bg-champagne"
+                  />
+                ) : null}
+                {mode === "desktop" ? <Monitor className="relative z-10 size-3.5" /> : <Smartphone className="relative z-10 size-3.5" />}
+                <span className="relative z-10 capitalize">{mode}</span>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => setEdited((v) => !v)}
+          className="min-h-9 cursor-pointer rounded-full border border-champagne bg-champagne-wash px-3.5 text-[0.82rem] font-medium text-ink transition-colors hover:bg-champagne/40"
+        >
+          {edited ? "Reset offer" : "Edit offer yourself"}
+        </button>
+      </div>
+
+      <div className="mt-4 flex justify-center">
+        <motion.div
+          layout={!still}
+          transition={still ? { duration: 0.01 } : { type: "spring", stiffness: 320, damping: 30 }}
+          className={cn(
+            "overflow-hidden rounded-inner bg-raised",
+            device === "phone" ? "w-[15.5rem]" : "w-full",
+          )}
+        >
+          <div className="flex items-center gap-1.5 border-b border-line bg-surface/80 px-3 py-2">
+            <span className="size-2 rounded-full bg-line-strong" />
+            <span className="size-2 rounded-full bg-line-strong" />
+            <span className="ml-1 truncate font-mono text-[0.72rem] text-slate">yourbusiness.in</span>
+          </div>
+          <div className="p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-display text-[0.95rem] font-bold text-ink">Kaveri Textiles</span>
+              <span className="rounded-full bg-champagne px-2.5 py-0.5 text-[0.75rem] font-medium text-ink">Call now</span>
+            </div>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={edited ? "sale" : "regular"}
+                initial={still ? false : { opacity: 0.35, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className={cn(
+                  "mt-3 rounded-[8px] p-3",
+                  edited ? "bg-champagne-wash" : "bg-surface/80",
+                )}
+              >
+                <p className="font-display text-[1rem] font-bold text-ink">
+                  {edited ? "Pongal Collection · 20% off" : "Handloom silks, direct from weavers"}
+                </p>
+                <p className="mt-1 text-[0.82rem] text-ink-soft">
+                  {edited ? "Updated live from your control page — zero developer needed." : "Visit the store or send an enquiry in one tap."}
+                </p>
+              </motion.div>
+            </AnimatePresence>
+            <div className={cn("mt-3 grid gap-2 border-t border-line pt-3", device === "phone" ? "grid-cols-1" : "grid-cols-2")}>
+              <div className="rounded-[8px] bg-bg px-3 py-2 text-[0.8rem] text-ink">
+                <span className="block font-medium">Silk sarees</span>
+                <span className="text-slate tabular">{edited ? "From ₹2,400" : "From ₹3,000"}</span>
+              </div>
+              <div className="rounded-[8px] bg-bg px-3 py-2 text-[0.8rem] text-ink">
+                <span className="block font-medium">Custom tailoring</span>
+                <span className="text-slate">Ready in 48 hrs</span>
+              </div>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}
+
+/* 2. Apps & Business Software: live Customer App <-> Staff ERP state sync */
+function AppsPreview({ still }: { still: boolean }) {
+  const [packed, setPacked] = useState(false);
+
+  return (
+    <div className="rounded-inner bg-bg p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[0.88rem] font-medium text-ink">One action updates customer &amp; stock</p>
+        <button
+          type="button"
+          onClick={() => setPacked((v) => !v)}
+          className="min-h-9 cursor-pointer rounded-full bg-champagne px-3.5 text-[0.82rem] font-medium text-ink transition-colors hover:bg-champagne-hover"
+        >
+          {packed ? "Reset order" : "Mark order ready"}
+        </button>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-inner bg-raised p-3.5">
+          <div className="flex items-center justify-between text-[0.78rem] text-slate">
+            <span>Customer phone app</span>
+            <Smartphone className="size-3.5 text-champagne-ink" />
+          </div>
+          <p className="mt-2 font-display text-[0.95rem] font-bold text-ink">Order #204 · Family Pack</p>
+          <div className="mt-3 flex items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.78rem] font-medium transition-colors duration-300",
+                packed ? "bg-champagne text-ink" : "bg-surface text-ink-soft",
+              )}
+            >
+              <PackageCheck className="size-3.5" />
+              {packed ? "Ready for pickup" : "Preparing now"}
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-inner bg-raised p-3.5">
+          <div className="flex items-center justify-between text-[0.78rem] text-slate">
+            <span>Staff ERP stock</span>
+            <span className="tabular font-medium text-champagne-ink">Live sync</span>
+          </div>
+          <p className="mt-2 text-[0.85rem] text-ink-soft">Boxes remaining</p>
+          <div className="mt-1 flex items-baseline gap-2">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={packed ? "17" : "18"}
+                initial={still ? false : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 6 }}
+                transition={{ duration: 0.2 }}
+                className="font-display text-[1.45rem] font-bold text-ink tabular"
+              >
+                {packed ? "17" : "18"}
+              </motion.span>
+            </AnimatePresence>
+            <span className="text-[0.8rem] text-slate">{packed ? "Auto-deducted & billed" : "In warehouse"}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* 3. AI for your business: Animated Beam workflow (Inputs -> Falcro AI -> Business Output) */
+const aiFlows = [
+  {
+    id: "chat",
+    label: "Website chat",
+    icon: MessageSquare,
+    input: "“Do you have slots open tomorrow at 6 pm?”",
+    outputTitle: "Instant reply + booking link",
+    outputBody: "“Yes, 6:00 pm and 6:30 pm are free tomorrow. Tap here to confirm your visit.”",
+  },
+  {
+    id: "bills",
+    label: "Paper bills",
+    icon: FileSpreadsheet,
+    input: "Supplier invoice photo · 14 line items",
+    outputTitle: "Auto-entered into stock & accounts",
+    outputBody: "14 items matched, GST calculated and purchase ledger updated in 2 seconds.",
+  },
+  {
+    id: "data",
+    label: "Owner question",
+    icon: TrendingUp,
+    input: "“What is running low before the weekend?”",
+    outputTitle: "Plain answer from your own records",
+    outputBody: "Butter (2 kg left) and 500 g boxes (12 left) need reorder before Friday noon.",
+  },
+] as const;
+
+function AiBeamPreview({ still }: { still: boolean }) {
+  const [selected, setSelected] = useState(0);
+  const current = aiFlows[selected];
+
+  return (
+    <div className="rounded-inner bg-bg p-4 sm:p-5">
+      <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+        {/* Input channels */}
+        <div className="grid gap-2">
+          {aiFlows.map((flow, idx) => {
+            const Icon = flow.icon;
+            const on = idx === selected;
+            return (
+              <button
+                key={flow.id}
+                type="button"
+                onClick={() => setSelected(idx)}
+                className={cn(
+                  "flex cursor-pointer items-center gap-2.5 rounded-inner border px-3 py-2 text-left text-[0.85rem] transition-colors",
+                  on ? "border-champagne bg-champagne-wash font-medium text-ink" : "border-line bg-raised text-ink-soft hover:border-line-strong hover:text-ink",
+                )}
+              >
+                <Icon className={cn("size-4 shrink-0", on ? "text-champagne-ink" : "text-slate")} strokeWidth={1.8} />
+                <span>{flow.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Animated SVG beams + central AI core */}
+        <div className="relative flex flex-col items-center justify-center py-2">
+          <svg viewBox="0 0 120 90" className="hidden h-20 w-28 overflow-visible sm:block" aria-hidden="true">
+            {[16, 45, 74].map((y, idx) => {
+              const active = idx === selected;
+              const d = `M 0 ${y} C 42 ${y}, 32 45, 60 45 L 120 45`;
+              return (
+                <g key={y}>
+                  <path d={d} fill="none" stroke="var(--color-line-strong)" strokeWidth="1.5" />
+                  {active ? (
+                    <motion.path
+                      key={`beam-${selected}`}
+                      d={d}
+                      fill="none"
+                      stroke="var(--color-champagne)"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      initial={still ? false : { pathLength: 0, opacity: 0.9 }}
+                      animate={{ pathLength: 1, opacity: 1 }}
+                      transition={still ? { duration: 0.01 } : { duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                    />
+                  ) : null}
+                </g>
+              );
+            })}
+            <circle cx="60" cy="45" r="18" fill="var(--color-ink)" stroke="var(--color-champagne)" strokeWidth="2" />
+          </svg>
+          <div className="pointer-events-none grid size-9 place-items-center rounded-full bg-ink text-[#f3d9a4] sm:absolute sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+            <Bot className="size-4" strokeWidth={1.85} aria-hidden />
+          </div>
+        </div>
+
+        {/* Live AI Output */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={current.id}
+            initial={still ? false : { opacity: 0.3, x: 6 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="rounded-inner bg-raised p-3.5"
+          >
+            <p className="font-mono text-[0.72rem] text-slate">{current.input}</p>
+            <p className="mt-2 font-display text-[0.92rem] font-bold text-ink">{current.outputTitle}</p>
+            <p className="mt-1 text-[0.83rem] leading-snug text-ink-soft">{current.outputBody}</p>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+/* 4. Design & branding: unified mark across card, poster & social */
+function DesignPreview({ still }: { still: boolean }) {
+  const [medium, setMedium] = useState<"card" | "poster" | "social">("card");
+
+  return (
+    <div className="rounded-inner bg-bg p-4 sm:p-5">
+      <div className="flex flex-wrap gap-1.5">
+        {(
+          [
+            { id: "card", label: "Visiting card" },
+            { id: "poster", label: "Festival poster" },
+            { id: "social", label: "Social post" },
+          ] as const
+        ).map((tab) => {
+          const on = medium === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMedium(tab.id)}
+              className={cn(
+                "relative min-h-9 cursor-pointer rounded-full border px-3.5 text-[0.82rem] transition-colors",
+                on ? "border-champagne font-medium text-ink" : "border-line-strong bg-raised text-ink-soft hover:text-ink",
+              )}
+            >
+              {on ? (
+                <motion.span
+                  layoutId="svc-design-tab"
+                  transition={still ? { duration: 0.01 } : { type: "spring", stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-full bg-champagne-wash"
+                />
+              ) : null}
+              <span className="relative z-10">{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-4">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={medium}
+            initial={still ? false : { opacity: 0.3, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22 }}
+            className="rounded-inner bg-ink p-5 text-[#f7f1e6] shadow-soft"
+          >
+            <div className="flex items-center justify-between">
+              <span className="grid size-10 place-items-center rounded-full bg-champagne font-display text-[0.95rem] font-bold text-ink">NV</span>
+              <span className="font-mono text-[0.74rem] tracking-[0.08em] text-[#e6dac4] uppercase">{medium}</span>
+            </div>
+            <p className="mt-5 font-display text-[1.15rem] font-bold text-[#f7f1e6]">
+              {medium === "card" ? "Nila Veda Organics" : medium === "poster" ? "Grand Opening This Saturday" : "Fresh Cold-Pressed Oils"}
+            </p>
+            <p className="mt-1 text-[0.85rem] text-[#d8cbb3]">
+              {medium === "card"
+                ? "Pure cold-pressed oils & spices · Chennai"
+                : medium === "poster"
+                  ? "Visit our new Anna Nagar store for tasting & gift packs"
+                  : "Same emblem, type and warm bronze palette across every post."}
+            </p>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}
+
+/* 5. SEO optimization: Before vs With Falcro search impact */
+function SeoPreview({ still }: { still: boolean }) {
+  const [improved, setImproved] = useState(true);
+
+  return (
+    <div className="rounded-inner bg-bg p-4 sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 text-[0.85rem] font-medium text-ink">
+          <MapPin className="size-4 text-champagne-ink" />
+          Local search visibility
+        </span>
+        <button
+          type="button"
+          onClick={() => setImproved((v) => !v)}
+          className="min-h-9 cursor-pointer rounded-full border border-champagne bg-champagne-wash px-3.5 text-[0.82rem] font-medium text-ink transition-colors hover:bg-champagne/40"
+        >
+          {improved ? "View before setup" : "View with Falcro SEO"}
+        </button>
+      </div>
+
+      <div className="mt-4 grid gap-3">
+        <div className="rounded-inner bg-raised p-3.5">
+          <div className="flex items-center justify-between text-[0.85rem]">
+            <span className="font-medium text-ink">{improved ? "Top local map pack + service pages" : "Buried on page 3, unverified map pin"}</span>
+            <span className={cn("rounded-full px-2.5 py-0.5 text-[0.78rem] font-medium tabular", improved ? "bg-champagne text-ink" : "bg-surface text-slate")}>
+              {improved ? "Ranked #2" : "Unranked"}
+            </span>
+          </div>
+          <div className="mt-3 space-y-2">
+            {[
+              { label: "Map calls & directions", pct: improved ? 84 : 22 },
+              { label: "Website search clicks", pct: improved ? 76 : 18 },
+            ].map((bar) => (
+              <div key={bar.label}>
+                <div className="flex justify-between text-[0.78rem] text-ink-soft">
+                  <span>{bar.label}</span>
+                  <span className="tabular font-medium text-ink">{bar.pct}%</span>
+                </div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-surface">
+                  <motion.div
+                    initial={false}
+                    animate={{ width: `${bar.pct}%` }}
+                    transition={still ? { duration: 0.01 } : { duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                    className={cn("h-full rounded-full", improved ? "bg-champagne" : "bg-line-strong")}
+                  />
+                </div>
+              </div>
             ))}
-          </ul>
-          <p className="max-w-[46ch] text-[0.95rem] leading-normal text-ink-soft lg:col-span-3">
-            <span className="block font-medium text-ink">Good for</span>
-            {s.goodFor}
-          </p>
-        </article>
-      ))}
-      <div className="flex flex-col gap-5 border-t border-line-strong pt-9 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-[1.08rem] text-ink-soft">Choose one, or combine them. Every service starts with a free quote.</p>
-        <Button asChild size="lg" className="w-full sm:w-auto">
-          <a href="#quote">
-            Get a free quote
-            <ArrowRight className="size-[18px] transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
-          </a>
-        </Button>
+          </div>
+        </div>
       </div>
     </div>
   );
