@@ -4,6 +4,7 @@ import { useEffect, useRef, type MutableRefObject } from "react";
 import {
   add,
   angularDist,
+  CONVEYOR_FLAT_K,
   CREAM_RGB,
   CREAM_SRGB,
   CROWN_OFFSET,
@@ -54,7 +55,7 @@ import { cn } from "@/lib/utils";
     and continuous 4*PI molten-gold edge filament gliding through all 3 spiral twists.
 */
 
-const U_SEGS = 200;
+const U_SEGS = 240;
 const PHI_SEGS = 28;
 const FALLBACK_SEGS = 180;
 
@@ -100,6 +101,7 @@ uniform vec2 uCenterPx;
 uniform float uPxScale;
 uniform float uEllipseRx;
 uniform float uEllipseRy;
+uniform float uCamTiltX;
 uniform float uAlpha;
 uniform float uMorph;
 uniform float uExit;
@@ -153,6 +155,7 @@ uniform float uTwistCenter;
 uniform float uTwistShape;
 uniform float uZwave;
 uniform float uMorph;
+uniform float uFlatK;
 uniform float uEllipseRx;
 uniform float uEllipseRy;
 uniform float uHalfWidth;
@@ -175,8 +178,8 @@ out float vX;
 out float vY;
 
 vec3 evalCenter(float u) {
-  // C∞ stadium curve: exact zero-curvature flat conveyor straightaway at front u = -PI/2 when uMorph = 1
-  float flatK = 0.111 * uMorph;
+  // C∞ closed orbit curve: gentle sculpted front display cradle at u = -PI/2 when uMorph = 1
+  float flatK = uFlatK * uMorph;
   return vec3(uEllipseRx * cos(u), uEllipseRy * (sin(u) + flatK * sin(3.0 * u)), uZwave * sin(u));
 }
 
@@ -377,14 +380,14 @@ void main() {
     tipGlow = exp(-pow((sweepU - vU) / 0.08, 2.0)) * (1.0 - smoothstep(0.85, 0.998, uProgress));
   }
 
-  // Blend 84% smooth normal + 16% subtle facet normal for silky satin liquid bronze (no polygon striping)
+  // Blend 92% smooth normal + 8% subtle facet normal for glass-smooth satin liquid gold around closed turns
   vec3 Nsmooth = normalize(vNormW);
   if (!gl_FrontFacing) Nsmooth = -Nsmooth;
   vec3 flatRaw = cross(dFdx(vPosW), dFdy(vPosW));
   float flatLen = length(flatRaw);
   vec3 Nfacet = flatLen > 1e-6 ? flatRaw / flatLen : Nsmooth;
   if (dot(Nfacet, Nsmooth) < 0.0) Nfacet = -Nfacet;
-  vec3 N = normalize(mix(Nsmooth, Nfacet, 0.16));
+  vec3 N = normalize(mix(Nsmooth, Nfacet, 0.08));
 
   vec3 T = normalize(vTanU - N * dot(vTanU, N));
   vec3 B = normalize(cross(N, T));
@@ -456,7 +459,7 @@ void main() {
   vec3 R = reflect(-V, bentN);
   float ndotv = max(dot(Nb, V), 0.001);
   vec3 Fenv = fresnelSchlick(ndotv, F0);
-  vec3 envCol = evalStudioEnv(R, uBeltOffset * 0.95 * uMorph + uAmbientS * 0.12) * Fenv * 1.24;
+  vec3 envCol = evalStudioEnv(R, uBeltOffset * 0.95 * uMorph + uAmbientS * 0.16) * Fenv * 1.24;
 
   float fresnelRim = pow(1.0 - ndotv, 2.8);
   vec3 rimTint = mix(coreBronzeF0, vec3(1.0, 0.82, 0.46), smoothstep(-0.25, 0.75, R.y + 0.25));
@@ -512,7 +515,7 @@ void main() {
   vec3 mapped = acesFilmic(color);
   vec3 srgb = pow(mapped, vec3(1.0 / 2.2));
 
-  // Subtle aerial perspective on the back return arc; smooth cream dissolve only on exit
+  // Subtle aerial perspective on the tucked back return arc; smooth cream dissolve on exit
   float backDepth = smoothstep(-0.08, -max(0.25, uEllipseRy * 1.15), vPosW.z);
   float backMist = backDepth * 0.24 * uMorph;
   float totalMist = max(backMist, smoothstep(0.05, 0.95, uExit) * 0.85);
@@ -670,6 +673,7 @@ export default function HeroRibbon({
         planeTilt: 0,
         camTiltX: DEFAULT_VIEW.rotX,
         camTiltZ: 0,
+        cameraDistance: DEFAULT_VIEW.distance,
         centerX: w * 0.5,
         centerY: h * 0.5,
         pxScale,
@@ -737,6 +741,7 @@ export default function HeroRibbon({
     const uShadowPxScale = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uPxScale") : null;
     const uShadowEllipseRx = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uEllipseRx") : null;
     const uShadowEllipseRy = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uEllipseRy") : null;
+    const uShadowCamTiltX = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uCamTiltX") : null;
     const uShadowAlpha = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uAlpha") : null;
     const uShadowMorph = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uMorph") : null;
     const uShadowExit = useWebGL && gl && shadowProg ? gl.getUniformLocation(shadowProg, "uExit") : null;
@@ -749,6 +754,7 @@ export default function HeroRibbon({
             twistShape: gl.getUniformLocation(mobiusProg, "uTwistShape"),
             zwave: gl.getUniformLocation(mobiusProg, "uZwave"),
             morph: gl.getUniformLocation(mobiusProg, "uMorph"),
+            flatK: gl.getUniformLocation(mobiusProg, "uFlatK"),
             beltOffset: gl.getUniformLocation(mobiusProg, "uBeltOffset"),
             ellipseRx: gl.getUniformLocation(mobiusProg, "uEllipseRx"),
             ellipseRy: gl.getUniformLocation(mobiusProg, "uEllipseRy"),
@@ -843,7 +849,8 @@ export default function HeroRibbon({
         DEFAULT_TWIST_OFFSET +
         (reduce ? 0 : Math.sin(clock * 0.00045) * 0.08 * heroW);
 
-      currentView = { rotX: camTiltX, rotY, rotZ: camTiltZ, distance: DEFAULT_VIEW.distance };
+      const activeDist = Math.max(2.2, pose.cameraDistance);
+      currentView = { rotX: camTiltX, rotY, rotZ: camTiltZ, distance: activeDist };
       currentTwist = twistOffset;
       currentScale = pxScale;
       currentCx = pose.centerX;
@@ -871,6 +878,7 @@ export default function HeroRibbon({
         gl.uniform1f(uShadowPxScale, pxScale);
         gl.uniform1f(uShadowEllipseRx, pose.ellipseRx);
         gl.uniform1f(uShadowEllipseRy, pose.ellipseRy);
+        gl.uniform1f(uShadowCamTiltX, camTiltX);
         gl.uniform1f(uShadowAlpha, Math.min(1, progress * 1.15));
         gl.uniform1f(uShadowMorph, m);
         gl.uniform1f(uShadowExit, exitAmt);
@@ -890,7 +898,7 @@ export default function HeroRibbon({
         gl.disable(gl.CULL_FACE);
       }
 
-      const ambientBase = reduce ? 3.97 * Math.PI : (clock * 0.00095) % FOUR_PI;
+      const ambientBase = reduce ? 3.97 * Math.PI : (clock * 0.00072) % FOUR_PI;
       const ambientS = (ambientBase + pose.filamentS * m) % FOUR_PI;
 
       pulseVec.fill(0);
@@ -907,7 +915,7 @@ export default function HeroRibbon({
       gl.bindVertexArray(mobiusVao);
       gl.uniform1f(uLoc.twistCenter, DEFAULT_TWIST_CENTER);
       gl.uniform1f(uLoc.twistShape, TWIST_SHAPE_AMP);
-      gl.uniform1f(uLoc.distance, DEFAULT_VIEW.distance);
+      gl.uniform1f(uLoc.distance, activeDist);
       gl.uniform2f(uLoc.viewport, w, h);
       gl.uniform2f(uLoc.centerPx, pose.centerX, pose.centerY);
       gl.uniform1f(uLoc.pxScale, pxScale);
@@ -935,6 +943,7 @@ export default function HeroRibbon({
       gl.uniform1f(uLoc.twistOffset, twistOffset);
       gl.uniform1f(uLoc.zwave, Z_WAVE * heroW);
       gl.uniform1f(uLoc.morph, m);
+      gl.uniform1f(uLoc.flatK, CONVEYOR_FLAT_K);
       gl.uniform1f(uLoc.beltOffset, pose.beltOffset);
       gl.uniform1f(uLoc.ellipseRx, pose.ellipseRx);
       gl.uniform1f(uLoc.ellipseRy, pose.ellipseRy);
@@ -981,7 +990,7 @@ export default function HeroRibbon({
         DEFAULT_TWIST_OFFSET +
         (reduce ? 0 : Math.sin(clock * 0.00045) * 0.08 * heroW);
 
-      const view: View = { rotX: camTiltX, rotY, rotZ: camTiltZ, distance: DEFAULT_VIEW.distance };
+      const view: View = { rotX: camTiltX, rotY, rotZ: camTiltZ, distance: Math.max(2.2, pose.cameraDistance) };
       const halfWidth = pose.halfWidth;
       const halfThick = pose.halfThick;
       const mistAmt = Math.min(0.85, Math.max(0, (exitAmt - 0.05) / 0.9) * 0.85);

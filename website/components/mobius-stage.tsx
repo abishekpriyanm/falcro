@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import {
   clamp01,
+  CONVEYOR_FLAT_K,
   CONVEYOR_SPACING_RAD,
   DEFAULT_VIEW,
   ELLIPSE_RX,
@@ -46,6 +47,7 @@ export default function MobiusStage() {
     planeTilt: 0,
     camTiltX: DEFAULT_VIEW.rotX,
     camTiltZ: 0,
+    cameraDistance: DEFAULT_VIEW.distance,
     centerX: 720,
     centerY: 430,
     pxScale: 300,
@@ -103,7 +105,7 @@ export default function MobiusStage() {
           ? heroRect.top + heroRect.height * 0.5
           : navH + visibleHeroH * 0.5;
 
-      // Slightly larger project cards packed tighter along the golden conveyor width
+      // Generous project cards nestled comfortably inside the wide golden conveyor belt
       const cardWidthPx = Math.round(Math.max(310, Math.min(548, vpW * 0.375)));
       const cardHeightPx = Math.round(Math.max(280, Math.min(402, cardWidthPx * 0.54 + 108)));
 
@@ -127,6 +129,7 @@ export default function MobiusStage() {
         target.planeTilt = 0;
         target.camTiltX = DEFAULT_VIEW.rotX;
         target.camTiltZ = 0;
+        target.cameraDistance = DEFAULT_VIEW.distance;
         target.centerX = heroCx;
         target.centerY = heroCy;
         target.pxScale = heroPxScale;
@@ -140,41 +143,41 @@ export default function MobiusStage() {
       const workBottom = workRect.bottom;
       const workH = workRect.height;
 
-      // Hold the hero oval intact as copy exits, then morph cleanly into the horizontal belt right as #work arrives
+      // Hold the hero oval intact as copy exits, then morph smoothly into the full-width horizontal belt
       const morphRaw = smootherstep(vpH * 0.72, vpH * 0.02, workTop);
 
       const trackSpan = Math.max(1, workH - vpH);
       const trackProgress = clamp01(-workTop / trackSpan);
 
-      // Gentle magnetic detent easing: slows to 0.28x over each project center, sweeps swiftly between them
+      // Gentle magnetic detent easing: glides silky-smooth continuously while softly settling on each card
       const maxIdx = Math.max(0, projectCount - 1);
       const beltProgress = clamp01((trackProgress - GLIDE_START) / (GLIDE_END - GLIDE_START));
       const rawPos = beltProgress * maxIdx;
-      const beltPos = maxIdx > 0 ? Math.max(0, Math.min(maxIdx, rawPos - 0.115 * Math.sin(rawPos * TAU))) : 0;
+      const beltPos = maxIdx > 0 ? Math.max(0, Math.min(maxIdx, rawPos - 0.085 * Math.sin(rawPos * TAU))) : 0;
 
       // Clean decisive exit right as #work unpins so #try slides in spotless
       const exitRaw = smootherstep(vpH * 0.98, vpH * 0.58, workBottom);
 
-      // Stationary horizontal stadium conveyor sized a touch bigger to cradle the larger cards with crisp gold lips
+      // Full-width horizontal brushed-bronze conveyor belt with back return tucked cleanly behind (zero peeking bumps)
       const beltPxScale = Math.max(206, Math.min(282, vpH * 0.31));
-      const beltRz = 0.78;
-      const camTiltXConveyor = 0.25;
-      const frontZ = beltRz * 0.889 * Math.cos(camTiltXConveyor);
+      const beltRz = 0.56;
+      const camTiltXConveyor = 0.08;
+      const frontZ = beltRz * (1 - CONVEYOR_FLAT_K) * Math.cos(camTiltXConveyor);
       const perspFront = DEFAULT_VIEW.distance / Math.max(0.4, DEFAULT_VIEW.distance - frontZ);
 
-      const lipPaddingPx = 68;
-      const beltHalfWidth = Math.max(0.56, Math.min(0.86, ((cardHeightPx + lipPaddingPx) * 0.5) / (beltPxScale * perspFront)));
+      const lipPaddingPx = 88;
+      const beltHalfWidth = Math.max(0.56, Math.min(0.92, ((cardHeightPx + lipPaddingPx) * 0.5) / (beltPxScale * perspFront)));
       const beltHalfThick = RAIL_HALF_THICKNESS;
 
-      // Stretch the single main conveyor belt edge-to-edge past BOTH sides of the screen
-      const beltRxFull = Math.max(2.6, Math.min(3.9, (vpW * 0.64) / beltPxScale));
-      const beltRx = beltRxFull * (1 - exitRaw * 0.22);
+      // Stretch the single main conveyor belt fully edge-to-edge past both screen sides (zero corner notch)
+      const beltRxFull = Math.max(2.6, Math.min(4.0, (vpW * 0.63) / beltPxScale));
+      const beltRx = beltRxFull * (1 - exitRaw * 0.2);
 
-      // Center the single sculptural golden belt balanced cleanly between header and minimal bottom track
-      const frontDropPx = beltRz * 0.889 * Math.sin(camTiltXConveyor) * beltPxScale * perspFront;
+      // Center the broad golden belt cleanly between header and minimal bottom typographic tabs
+      const frontDropPx = beltRz * (1 - CONVEYOR_FLAT_K) * Math.sin(camTiltXConveyor) * beltPxScale * perspFront;
       const workCenterY = vpH * 0.535 - frontDropPx;
 
-      // Key constraint: the Möbius loop itself stays STILL (rotY -> 0); beltOffset carries surface & cards along u
+      // Key constraint: the Möbius belt stays STILL (rotY -> 0); beltOffset carries surface sheen & cards along u
       const beltOffset = beltPos * CONVEYOR_SPACING_RAD + exitRaw * 0.25;
 
       target.morph = morphRaw;
@@ -184,11 +187,12 @@ export default function MobiusStage() {
       target.rotY = mix(DEFAULT_VIEW.rotY, 0, morphRaw);
       target.ellipseRx = mix(heroRx, beltRx, morphRaw);
       target.ellipseRy = mix(ELLIPSE_RY, beltRz, morphRaw);
-      target.halfWidth = mix(HALF_WIDTH, Math.min(RAIL_HALF_WIDTH + 0.16, beltHalfWidth), morphRaw);
+      target.halfWidth = mix(HALF_WIDTH, Math.min(RAIL_HALF_WIDTH + 0.24, beltHalfWidth), morphRaw);
       target.halfThick = mix(HALF_THICKNESS, beltHalfThick, morphRaw);
       target.planeTilt = (-Math.PI * 0.5) * morphRaw;
       target.camTiltX = mix(DEFAULT_VIEW.rotX, camTiltXConveyor, morphRaw);
       target.camTiltZ = Math.sin(morphRaw * Math.PI) * 0.04;
+      target.cameraDistance = DEFAULT_VIEW.distance;
       target.centerX = heroCx;
       target.centerY = mix(heroCy, workCenterY, morphRaw) + exitRaw * 24;
       target.pxScale = mix(heroPxScale, beltPxScale, morphRaw);
@@ -207,8 +211,8 @@ export default function MobiusStage() {
     const step = (now: number) => {
       const dt = last ? Math.min(64, now - last) : 16;
       last = now;
-      // Crisp tight tracking (zero rubbery double-lag with Lenis while staying butter-smooth on wheel steps)
-      const k = reduce ? 1 : 1 - Math.exp(-(dt * 0.001) * 19.0);
+      // Silky unhurried continuous glide harmonizing cleanly with Lenis lerp 0.085
+      const k = reduce ? 1 : 1 - Math.exp(-(dt * 0.001) * 14.0);
       const cur = poseRef.current;
 
       cur.morph += (target.morph - cur.morph) * k;
@@ -223,6 +227,7 @@ export default function MobiusStage() {
       cur.planeTilt += (target.planeTilt - cur.planeTilt) * k;
       cur.camTiltX += (target.camTiltX - cur.camTiltX) * k;
       cur.camTiltZ += (target.camTiltZ - cur.camTiltZ) * k;
+      cur.cameraDistance += (target.cameraDistance - cur.cameraDistance) * k;
       cur.centerX += (target.centerX - cur.centerX) * k;
       cur.centerY += (target.centerY - cur.centerY) * k;
       cur.pxScale += (target.pxScale - cur.pxScale) * k;
@@ -239,6 +244,7 @@ export default function MobiusStage() {
         Math.abs(target.beltOffset - cur.beltOffset) < 0.0007 &&
         Math.abs(target.centerY - cur.centerY) < 0.2 &&
         Math.abs(target.pxScale - cur.pxScale) < 0.2 &&
+        Math.abs(target.cameraDistance - cur.cameraDistance) < 0.002 &&
         Math.abs(target.ellipseRx - cur.ellipseRx) < 0.001;
 
       cur.active = target.active || cur.exit < 0.992;

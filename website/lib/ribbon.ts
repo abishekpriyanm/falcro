@@ -1,8 +1,7 @@
 // Sculptural 3D Mobius conveyor ribbon geometry, shared studio copper-bronze constants,
-// exact conveyor-belt card projection (locked 1:1 with WebGL2 surface motion), and CPU fallback helpers.
+// exact wide-belt card projection (locked 1:1 with WebGL2 surface motion), and CPU fallback helpers.
 // Parameter u runs [0, 2*PI] along a loop whose plane tilts smoothly from an upright hero oval (morph=0)
-// to a stationary horizontal stadium conveyor belt (morph=1) with a wide flat front display stretch
-// and the full 3-half-twist (3*PI) Mobius roll tucked cleanly onto the side/back return arc.
+// to a stationary edge-to-edge horizontal brushed-bronze conveyor belt (morph=1) cradling projects inside its width.
 
 export type V3 = [number, number, number];
 export type View = { rotX: number; rotY: number; rotZ?: number; distance: number };
@@ -21,9 +20,12 @@ export const DEFAULT_TWIST_OFFSET = 0.22 * Math.PI;
 export const TWIST_SHAPE_AMP = 0.16;
 export const HALF_WIDTH = 0.158;
 export const HALF_THICKNESS = 0.025;
-// Wide exhibition conveyor-belt proportions (computed dynamically in MobiusStage to cradle card height).
+// Wide exhibition conveyor-belt proportions (computed dynamically in MobiusStage to cradle card height with gold lips).
 export const RAIL_HALF_WIDTH = 0.68;
 export const RAIL_HALF_THICKNESS = 0.042;
+export const CONVEYOR_FLAT_K = 0.111;
+// Angular spacing around the horizontal cylinder wrap so cards bend smoothly edge-on around both rims into the backside.
+export const CONVEYOR_SPACING_RAD = 1.02;
 export const CROWN_OFFSET = 1.18;
 export const EDGE_THICKNESS = 0.62;
 export const Z_WAVE = 0.1;
@@ -31,10 +33,6 @@ export const FILAMENT_V = 0.8;
 export const ACCENT_COUNT = 5;
 export const CREAM_RGB: [number, number, number] = [247, 241, 230];
 export const CREAM_SRGB: V3 = [247 / 255, 241 / 255, 230 / 255];
-
-// Angular spacing along the wide edge-to-edge conveyor straightaway between consecutive project cards (radians).
-// Tight angular spacing along the wide edge-to-edge conveyor belt so neighboring cards sit close and balanced.
-export const CONVEYOR_SPACING_RAD = 0.55;
 
 const GEOM_BEVEL_SLOPE = ((CROWN_OFFSET - EDGE_THICKNESS) * HALF_THICKNESS) / HALF_WIDTH;
 
@@ -71,9 +69,10 @@ export type MobiusPose = {
   ellipseRy: number; // live Y (hero) / Z-depth (conveyor) semi-axis in ring units
   halfWidth: number; // live belt half-width (2nd longest dimension — frames card height)
   halfThick: number; // live belt half-thickness (3rd dimension — chamfered bronze edge)
-  planeTilt: number; // 0 upright (XY) -> -PI/2 horizontal conveyor (XZ)
-  camTiltX: number; // camera pitch looking slightly down onto the belt
-  camTiltZ: number; // subtle banking roll during the hero -> belt flip
+  planeTilt: number; // 0 upright (XY) -> -PI/2 horizontal orbit (XZ)
+  camTiltX: number; // camera pitch looking down onto the closed 3D orbit loop
+  camTiltZ: number; // subtle banking roll during the hero -> orbit flip
+  cameraDistance: number; // dynamic perspective camera distance (5.5 hero -> ~4.0 orbit)
   centerX: number; // viewport CSS px
   centerY: number; // viewport CSS px
   pxScale: number; // CSS px per ring unit
@@ -130,62 +129,60 @@ export function rotateBeltPoint(
   return [x2 * cz - y3 * sz, x2 * sz + y3 * cz, z3];
 }
 
-/** C∞ loop centerline in local XY plane (zero curvature flat straightaway at front u = -PI/2 when morph = 1). */
+/** C∞ closed loop centerline in local XY plane (zero-curvature flat front straightaway when morph = 1). */
 export function conveyorLocalCenter(u: number, rx: number, ry: number, morph: number, zWave = 0): V3 {
-  const flat = 0.111 * morph;
+  const flat = CONVEYOR_FLAT_K * morph;
   return [rx * Math.cos(u), ry * (Math.sin(u) + flat * Math.sin(3 * u)), zWave * Math.sin(u)];
 }
 
-/** Exact tangent-aligned screen projection for a project card riding on the stationary Mobius conveyor surface. */
+/** Exact 3D cylindrical wrap projection: cards ride solid across the wide belt, bend inward to +/-90 deg at both rims,
+ *  and tuck behind the backside (no mid-air opacity vanishing). */
 export function projectConveyorCard(index: number, pose: MobiusPose) {
-  const deltaU = (index - pose.beltPos) * CONVEYOR_SPACING_RAD;
-  const u = -Math.PI * 0.5 + deltaU;
-  const eps = 0.004;
+  const rawDeltaU = (index - pose.beltPos) * CONVEYOR_SPACING_RAD;
+  const deltaU = ((((rawDeltaU + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+  const absDelta = Math.abs(deltaU);
+  const cosD = Math.cos(deltaU);
+  const sinD = Math.sin(deltaU);
 
-  // Offset slightly outward (+normal toward viewer) so the card sits flush ON the front broad bronze face
-  const p = conveyorLocalCenter(u, pose.ellipseRx, pose.ellipseRy, 1, 0);
-  const pNext = conveyorLocalCenter(u + eps, pose.ellipseRx, pose.ellipseRy, 1, 0);
-  const pPrev = conveyorLocalCenter(u - eps, pose.ellipseRx, pose.ellipseRy, 1, 0);
+  // Cylinder track spans cleanly just inside the full-width belt edges so the +/-90 deg bend is unmistakably visible
+  const vpW = pose.centerX * 2;
+  const trackRx = Math.min(vpW * 0.455, pose.ellipseRx * pose.pxScale * 0.9);
+  const trackRz = Math.max(150, Math.min(340, vpW * 0.235));
 
-  // Local normal pointing outward from belt centerline toward front viewer
-  const tx = pNext[0] - pPrev[0];
-  const ty = pNext[1] - pPrev[1];
-  const tLen = Math.hypot(tx, ty) || 1;
-  const nx = ty / tLen;
-  const ny = -tx / tLen;
-  const surfaceOffset = pose.halfThick * 1.15;
-  const mounted: V3 = [p[0] + nx * surfaceOffset, p[1] + ny * surfaceOffset, 0];
+  // True elliptical front-to-back wrap coordinates around the wide gold belt
+  const x = pose.centerX + trackRx * sinD;
+  const zOffset = trackRz * (cosD - 1); // 0 at front center .. -trackRz at side rim .. -2*trackRz at far back
+  const dPersp = 1120;
+  const persp = dPersp / Math.max(360, dPersp - zOffset);
 
-  const r = rotateBeltPoint(mounted, -Math.PI * 0.5, 0, pose.camTiltX, pose.camTiltZ);
-  const d = DEFAULT_VIEW.distance;
-  const denom = Math.max(0.4, d - r[2]);
-  const persp = d / denom;
-  const x = pose.centerX + r[0] * pose.pxScale * persp;
-  const y = pose.centerY - r[1] * pose.pxScale * persp;
+  // Follow the belt's gentle perspective depth so turning cards stay tucked cleanly inside the top & bottom gold lips
+  const frontY = -(pose.ellipseRy * (1 - CONVEYOR_FLAT_K) + pose.halfThick * 1.15);
+  const frontRef = rotateBeltPoint([0, frontY, 0], -Math.PI * 0.5, 0, pose.camTiltX, pose.camTiltZ);
+  const refPersp = pose.cameraDistance / Math.max(0.4, pose.cameraDistance - frontRef[2]);
+  const baseY = pose.centerY - frontRef[1] * pose.pxScale * refPersp;
+  const y = baseY + (1 - cosD) * 4;
 
-  // Project tangent vector to compute exact horizontal curve wrapping (rotateY)
-  const rTan = rotateBeltPoint([tx, ty, 0], -Math.PI * 0.5, 0, pose.camTiltX, pose.camTiltZ);
-  const yawRad = Math.atan2(-rTan[2], rTan[0]);
-  const rotYDeg = Math.max(-44, Math.min(44, (yawRad * 180) / Math.PI));
+  // Real physical bend angle matching the cylinder tangent: 0° straight-on -> +/-58° side -> +/-90° edge-on into backside
+  const rotYDeg = Math.max(-90, Math.min(90, (deltaU * 180) / Math.PI));
 
-  // Normalize position relative to front display center (-1 left edge .. 0 center .. +1 right edge)
-  const frontAngle = Math.abs(deltaU);
-  const frontFocus = clamp01(1 - frontAngle / (CONVEYOR_SPACING_RAD * 1.15));
-  const visFade = 1 - smootherstep(CONVEYOR_SPACING_RAD * 1.18, CONVEYOR_SPACING_RAD * 1.72, frontAngle);
-
-  // Compute exact front reference persp so scale stays crisp and welded to the belt's front face height
-  const frontRef = rotateBeltPoint([0, -pose.ellipseRy * (1 - 0.111), surfaceOffset], -Math.PI * 0.5, 0, pose.camTiltX, pose.camTiltZ);
-  const refPersp = d / Math.max(0.4, d - frontRef[2]);
-  const relScale = persp / refPersp;
+  // Card stays physically solid on the entire front hemisphere (cosD > 0) and tucks behind the belt past +/-90°
+  const onFront = cosD > 0.015;
+  const frontFocus = clamp01(1 - absDelta / (CONVEYOR_SPACING_RAD * 0.96));
+  const focusEase = smootherstep(0, 1, frontFocus);
+  // Subtle warm bronze shadow as the card bends away from the studio key light into the side turn
+  const turnShade = clamp01(smootherstep(0.24, 0.96, Math.abs(sinD)) * 0.34);
 
   return {
     x,
     y,
-    z: r[2],
+    z: zOffset,
     deltaU,
+    cosD,
+    onFront,
     frontFocus,
-    visFade,
-    relScale,
+    focusEase,
+    turnShade,
+    relScale: persp,
     rotYDeg,
   };
 }

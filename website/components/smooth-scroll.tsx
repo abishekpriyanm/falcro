@@ -12,7 +12,7 @@ export default function SmoothScroll() {
     const coarse = window.matchMedia("(pointer: coarse)").matches;
     if (reduce || coarse) return;
 
-    const lenis = new Lenis({ lerp: 0.11, wheelMultiplier: 0.95 });
+    const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9 });
     setLenis(lenis);
     let raf = 0;
     const loop = (t: number) => {

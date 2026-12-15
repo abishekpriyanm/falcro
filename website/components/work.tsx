@@ -21,9 +21,10 @@ const GLIDE_START = 0.1;
 const GLIDE_END = 0.9;
 
 /* Our work: desktop/tablet mounts every project directly INSIDE the broad flat width of the stationary
-   Möbius conveyor belt (exact tangent/perspective lock via subscribeBeltPose, zero React re-renders per frame).
-   Scrolling moves only the brushed-bronze belt surface and projects along the loop path u — the Möbius frame stays still.
-   Clicking a side card glides the conveyor to center it; clicking the active card opens its full Radix modal.
+   edge-to-edge brushed-bronze conveyor belt (zero peeking back loop, silky scroll damping via subscribeBeltPose).
+   Active project cards play smooth looping Amboras-style preview reels crafted directly from real project screenshots
+   (auto-crossfading deliverables, gentle Ken Burns motion, sweeping gold progress line, pause on hover).
+   Clicking a side card glides the belt smoothly to center it; clicking the active card opens its full Radix modal.
    Mobile uses a native horizontal snap carousel; reduced motion uses a clean static grid. */
 export default function Work({ projects }: { projects: Project[] }) {
   const still = useStill();
@@ -145,7 +146,8 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
   const sectionRef = useRef<HTMLElement>(null);
   const arenaRef = useRef<HTMLDivElement>(null);
   const slotRefs = useRef<(HTMLLIElement | null)[]>([]);
-  const phoneRefs = useRef<(HTMLImageElement | null)[]>([]);
+  const shadeRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const phoneRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
   const activeIdxRef = useRef(0);
   const count = projects.length;
@@ -200,25 +202,33 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
 
         const slot = projectConveyorCard(i, pose);
         const localX = slot.x - arenaLeft;
-        const localY = slot.y - arenaTop;
+        const localY = slot.y - arenaTop - 4 * slot.focusEase;
 
-        const s = slot.relScale * (0.91 + 0.09 * slot.frontFocus) * (0.92 + 0.08 * appear) * (1 - pose.exit * 0.06);
-        const opacity = (0.62 + 0.38 * slot.frontFocus) * slot.visFade * appear * exitFade;
+        const s = slot.relScale * (0.94 + 0.06 * appear) * (1 - pose.exit * 0.06);
+        // Zero mid-air fade-out: cards remain solid across the entire front curve and bend edge-on into the backside
+        const opacity = appear * exitFade;
 
         if (sizeChanged) {
           el.style.width = `${lastW}px`;
           el.style.height = `${lastH}px`;
         }
-        el.style.transform = `translate3d(${localX.toFixed(1)}px, ${localY.toFixed(1)}px, 0) translate(-50%, -50%) perspective(1400px) rotateY(${slot.rotYDeg.toFixed(2)}deg) scale(${s.toFixed(4)})`;
+        el.style.transform = `translate3d(${localX.toFixed(1)}px, ${localY.toFixed(1)}px, 0) translate(-50%, -50%) perspective(1120px) rotateY(${slot.rotYDeg.toFixed(2)}deg) scale(${s.toFixed(4)})`;
         el.style.opacity = opacity.toFixed(3);
-        const nextZ = String(15 + Math.round(slot.frontFocus * 20));
+        const nextVis = slot.onFront ? "visible" : "hidden";
+        if (el.style.visibility !== nextVis) el.style.visibility = nextVis;
+        const nextZ = slot.onFront ? String(15 + Math.round(slot.cosD * 25)) : "0";
         if (el.style.zIndex !== nextZ) el.style.zIndex = nextZ;
-        const nextPe = opacity > 0.2 ? "auto" : "none";
+        const nextPe = slot.onFront && slot.cosD > 0.25 && opacity > 0.2 ? "auto" : "none";
         if (el.style.pointerEvents !== nextPe) el.style.pointerEvents = nextPe;
+
+        const shadeEl = shadeRefs.current[i];
+        if (shadeEl) {
+          shadeEl.style.opacity = slot.turnShade.toFixed(3);
+        }
 
         const phoneEl = phoneRefs.current[i];
         if (phoneEl) {
-          const phoneShift = Math.max(-16, Math.min(16, slot.deltaU * 14));
+          const phoneShift = Math.max(-14, Math.min(14, Math.sin(slot.deltaU) * 14));
           phoneEl.style.transform = `translate3d(${phoneShift.toFixed(1)}px, 0, 0)`;
         }
       }
@@ -307,7 +317,7 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
           ) : null}
         </div>
 
-        {/* Conveyor Arena — cards ride inside the broad flat brushed-bronze width along loop path u */}
+        {/* Conveyor Arena — cards ride inside the broad flat width of the full-width gold belt */}
         <div ref={arenaRef} className="relative flex-1">
           <ul className="relative h-full w-full">
             {projects.map((p, idx) => {
@@ -318,14 +328,17 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
                   ref={(el) => {
                     slotRefs.current[idx] = el;
                   }}
-                  className="absolute top-0 left-0 opacity-0 will-change-transform"
+                  className="absolute top-0 left-0 opacity-0 [backface-visibility:hidden] will-change-transform"
                 >
                   <ProjectCard
                     project={p}
                     conveyor
                     isFront={isFront}
                     onFocusBelt={() => jumpToProject(idx)}
-                    phoneImgRef={(el) => {
+                    turnShadeRef={(el) => {
+                      shadeRefs.current[idx] = el;
+                    }}
+                    phoneWrapRef={(el) => {
                       phoneRefs.current[idx] = el;
                     }}
                   />
@@ -372,18 +385,22 @@ function ProjectCard({
   conveyor = false,
   isFront = true,
   onFocusBelt,
-  phoneImgRef,
+  turnShadeRef,
+  phoneWrapRef,
 }: {
   project: Project;
   conveyor?: boolean;
   isFront?: boolean;
   onFocusBelt?: () => void;
-  phoneImgRef?: (el: HTMLImageElement | null) => void;
+  turnShadeRef?: (el: HTMLDivElement | null) => void;
+  phoneWrapRef?: (el: HTMLDivElement | null) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const [viewAll, setViewAll] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [reelInfo, setReelInfo] = useState<{ name: string; count: string } | null>(null);
   const still = useStill();
   const activeItem = p.products[activeIdx] ?? p.products[0];
   const hasMultiple = p.products.length > 1;
@@ -407,29 +424,63 @@ function ProjectCard({
         }
       }}
     >
-      {/* Side cards glide smoothly into center on click; the front active card opens the full deliverable modal */}
+      {/* Side cards glide smoothly into center on click; the active card floats softly and plays its looping showcase reel */}
+      <div
+        className={cn(
+          "h-full",
+          conveyor && isFront && !still && !open && !hovered && "card-idle-float",
+        )}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+      >
       <Spotlight className="h-full rounded-card">
         <article
           className={cn(
-            "group relative flex h-full flex-col overflow-hidden rounded-card border bg-raised transition-[box-shadow,border-color] duration-300 ease-out-quart has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-ink",
+            "group relative flex h-full flex-col overflow-hidden rounded-card border bg-raised transition-[box-shadow,border-color] duration-400 ease-out-quart has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-ink",
             conveyor && isFront
-              ? "border-[#d8a254]/90 shadow-[0_22px_48px_-14px_rgb(48_24_4/0.46),0_4px_10px_rgb(48_24_4/0.22),inset_0_1px_0_rgb(255_244_214/0.85)] hover:border-[#e4b66c]"
+              ? "border-[#d8a254]/90 shadow-[0_26px_52px_-16px_rgb(48_24_4/0.46),0_4px_12px_rgb(48_24_4/0.22),inset_0_1px_0_rgb(255_244_214/0.85)] hover:border-[#e4b66c]"
               : conveyor
-                ? "border-line-strong/90 shadow-[0_12px_28px_-12px_rgb(48_24_4/0.28)] hover:border-champagne/75"
+                ? "border-line-strong/90 shadow-[0_12px_28px_-12px_rgb(48_24_4/0.28)] hover:border-champagne/80"
                 : "border-line-strong shadow-soft hover:border-champagne/80 hover:shadow-lift",
           )}
         >
-          <Preview project={p} conveyor={conveyor} phoneImgRef={phoneImgRef} />
+          <Preview
+            project={p}
+            conveyor={conveyor}
+            playReel={conveyor && isFront && !still && !open}
+            paused={hovered}
+            onSlideChange={setReelInfo}
+            phoneWrapRef={phoneWrapRef}
+          />
+          {conveyor ? (
+            <div
+              ref={turnShadeRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-30 rounded-card bg-gradient-to-b from-[#2c1604]/55 via-[#3d2108]/65 to-[#2c1604]/75 opacity-0 will-change-[opacity]"
+            />
+          ) : null}
           <div className={cn("relative z-10 flex flex-col", conveyor ? "shrink-0 px-4 py-3 sm:px-5 sm:py-3.5" : "flex-1 p-5")}>
             <div className="min-w-0">
-              <h3 className={cn("leading-tight tracking-[-0.02em] text-ink", conveyor ? "text-[1.18rem] lg:text-[1.28rem]" : "text-[1.4rem]")}>
-                <Dialog.Trigger
-                  onFocus={conveyor && !isFront ? onFocusBelt : undefined}
-                  className="cursor-pointer text-left outline-none after:absolute after:inset-0"
-                >
-                  {p.customer}
-                </Dialog.Trigger>
-              </h3>
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className={cn("shrink-0 leading-tight tracking-[-0.02em] text-ink", conveyor ? "text-[1.18rem] lg:text-[1.28rem]" : "text-[1.4rem]")}>
+                  <Dialog.Trigger
+                    onFocus={conveyor && !isFront ? onFocusBelt : undefined}
+                    className="cursor-pointer text-left outline-none after:absolute after:inset-0"
+                  >
+                    {p.customer}
+                  </Dialog.Trigger>
+                </h3>
+                {conveyor && isFront && reelInfo ? (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex min-w-0 items-center gap-1.5 text-[0.74rem] font-medium text-champagne-ink"
+                  >
+                    <span className="size-1.5 shrink-0 rounded-full bg-champagne" />
+                    <span className="truncate">{reelInfo.name}</span>
+                    <span className="shrink-0 font-mono text-[0.68rem] text-slate tabular">{reelInfo.count}</span>
+                  </span>
+                ) : null}
+              </div>
               <p className={cn("mt-0.5 text-ink-soft", conveyor ? "line-clamp-2 text-[0.84rem] leading-[1.35]" : "mt-1.5 text-[1rem]")}>{p.about}</p>
             </div>
             <div className={cn("flex items-center justify-between gap-2", conveyor ? "pt-2.5" : "mt-auto flex-wrap pt-4")}>
@@ -448,6 +499,7 @@ function ProjectCard({
           </div>
         </article>
       </Spotlight>
+      </div>
 
       <Dialog.Portal>
         <Dialog.Overlay data-lenis-prevent className="fixed inset-0 z-60 bg-ink/50 backdrop-blur-[2px] data-[state=closed]:animate-[fade-out_160ms_ease-in] data-[state=open]:animate-[fade-in_200ms_ease-out]" />
@@ -641,17 +693,62 @@ function DeviceShowcase({ item }: { item: Product }) {
   );
 }
 
+const REEL_MS = 4200;
+
 function Preview({
   project: p,
   conveyor,
-  phoneImgRef,
+  playReel = false,
+  paused = false,
+  onSlideChange,
+  phoneWrapRef,
 }: {
   project: Project;
   conveyor: boolean;
-  phoneImgRef?: (el: HTMLImageElement | null) => void;
+  playReel?: boolean;
+  paused?: boolean;
+  onSlideChange?: (info: { name: string; count: string } | null) => void;
+  phoneWrapRef?: (el: HTMLDivElement | null) => void;
 }) {
-  const main = p.products.find((i) => i.kind !== "app") ?? p.products[0];
-  const app = p.products.find((i) => i.kind === "app" && i !== main);
+  const mainSlides = p.products.filter((i) => i.kind !== "app");
+  const slides = mainSlides.length > 0 ? mainSlides : [p.products[0]];
+  const appSlides = p.products.filter((i) => i.kind === "app" && !slides.includes(i));
+  const [slideIdx, setSlideIdx] = useState(0);
+  const [appIdx, setAppIdx] = useState(0);
+  const [cycleKey, setCycleKey] = useState(0);
+  const hasMultiMain = slides.length > 1;
+  const activeSlide = slides[slideIdx] ?? slides[0];
+
+  // Report current reel slide label cleanly into the card title row (zero overlay on screenshots)
+  useEffect(() => {
+    if (!onSlideChange) return;
+    if (!playReel || !hasMultiMain) {
+      onSlideChange(null);
+      return;
+    }
+    onSlideChange({ name: activeSlide.name, count: `${slideIdx + 1}/${slides.length}` });
+  }, [onSlideChange, playReel, hasMultiMain, activeSlide.name, slideIdx, slides.length]);
+
+  // Smooth looping product walkthrough reel on the active front card (auto-resets when leaving spotlight)
+  useEffect(() => {
+    if (!playReel) {
+      setSlideIdx(0);
+      setAppIdx(0);
+      return;
+    }
+    if (paused) return;
+    if (slides.length <= 1 && appSlides.length <= 1) return;
+
+    const timer = window.setInterval(() => {
+      if (slides.length > 1) setSlideIdx((i) => (i + 1) % slides.length);
+      if (appSlides.length > 1) setAppIdx((i) => (i + 1) % appSlides.length);
+      setCycleKey((k) => k + 1);
+    }, REEL_MS);
+    return () => window.clearInterval(timer);
+  }, [playReel, paused, slides.length, appSlides.length]);
+
+  const kbClass = slideIdx % 2 === 0 ? "reel-kb-a" : "reel-kb-b";
+
   return (
     <div
       className={cn(
@@ -659,24 +756,67 @@ function Preview({
         conveyor ? "min-h-0 flex-1 w-full" : "aspect-[16/10]",
       )}
     >
-      <img
-        src={main.image}
-        alt={main.alt}
-        width={1600}
-        height={1000}
-        loading="lazy"
-        className="size-full object-cover object-top transition-transform duration-500 ease-out-quart group-hover:scale-[1.03]"
-      />
-      {app ? (
-        <div className="absolute top-[16%] right-[5%] w-[24%]">
+      {/* Crossfading showcase layers with gentle origin-safe GPU Ken Burns motion */}
+      {slides.map((slide, idx) => {
+        const isCurrent = idx === slideIdx;
+        return (
           <img
-            ref={phoneImgRef}
-            src={app.image}
-            alt=""
-            width={780}
-            height={1688}
-            loading="lazy"
-            className="block h-auto w-full rounded-t-[0.85rem] border-x-[3px] border-t-[3px] border-ink shadow-lift will-change-transform"
+            key={slide.image}
+            src={slide.image}
+            alt={isCurrent ? slide.alt : ""}
+            aria-hidden={!isCurrent}
+            width={1600}
+            height={1000}
+            loading={conveyor ? "eager" : "lazy"}
+            className={cn(
+              "absolute inset-0 size-full origin-[38%_20%] object-cover object-top transition-[opacity,transform] duration-700 ease-out-expo will-change-[opacity,transform]",
+              isCurrent ? "opacity-100" : "pointer-events-none opacity-0 scale-[1.02]",
+              playReel && isCurrent && kbClass,
+              playReel && isCurrent && paused && "reel-paused",
+              !playReel && isCurrent && "group-hover:scale-[1.03]",
+            )}
+          />
+        );
+      })}
+
+      {/* Floating phone mockup crossfading across customer / delivery apps */}
+      {appSlides.length > 0 ? (
+        <div
+          ref={phoneWrapRef}
+          className="absolute top-[15%] right-[5%] w-[23.5%] aspect-[780/1688] will-change-transform"
+        >
+          {appSlides.map((app, idx) => {
+            const isCurrent = idx === appIdx;
+            return (
+              <img
+                key={app.image}
+                src={app.image}
+                alt=""
+                aria-hidden="true"
+                width={780}
+                height={1688}
+                loading={conveyor ? "eager" : "lazy"}
+                className={cn(
+                  "absolute inset-0 block size-full rounded-t-[0.85rem] border-x-[3px] border-t-[3px] border-ink object-cover object-top shadow-lift transition-[opacity,transform] duration-700 ease-out-expo",
+                  isCurrent ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-2",
+                )}
+              />
+            );
+          })}
+        </div>
+      ) : null}
+
+      {/* Razor-thin sweeping gold timeline bar tracking the active showcase reel */}
+      {conveyor && playReel ? (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2.5px] bg-ink/20">
+          <div
+            key={`${p.customer}-${cycleKey}-${hasMultiMain ? slideIdx : 0}`}
+            style={{ "--reel-ms": `${hasMultiMain ? REEL_MS : 8500}ms` } as React.CSSProperties}
+            className={cn(
+              "reel-progress h-full bg-gradient-to-r from-[#c68b40] via-[#f2ca7d] to-[#e4b66c]",
+              !hasMultiMain && "[animation-iteration-count:infinite]",
+              paused && "reel-paused",
+            )}
           />
         </div>
       ) : null}

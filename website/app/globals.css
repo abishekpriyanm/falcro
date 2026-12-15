@@ -89,6 +89,7 @@ html.lenis, html.lenis body { height: auto; }
 @media (prefers-reduced-motion: reduce) {
   .blur-word, .rise-in { animation: none !important; opacity: 1 !important; filter: none !important; transform: none !important; }
   .thread { animation: none !important; transform: none !important; }
+  .reel-kb-a, .reel-kb-b, .reel-progress, .card-idle-float { animation: none !important; transform: none !important; }
 }
 
 /* keyframes for the shadcn pieces and the hero */
@@ -148,6 +149,34 @@ html.lenis, html.lenis body { height: auto; }
 .faq { interpolate-size: allow-keywords; }
 .faq::details-content { block-size: 0; overflow: clip; transition: block-size 320ms var(--ease-out-quart), content-visibility 320ms allow-discrete; }
 .faq[open]::details-content { block-size: auto; }
+
+/* smooth Amboras-style preview reels & subtle active card idle float (GPU compositor only) */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes reel-ken-burns-a {
+    0% { transform: scale(1.0) translate3d(0%, 0%, 0); }
+    100% { transform: scale(1.045) translate3d(-0.4%, -0.5%, 0); }
+  }
+  @keyframes reel-ken-burns-b {
+    0% { transform: scale(1.045) translate3d(0.4%, -0.4%, 0); }
+    100% { transform: scale(1.0) translate3d(0%, 0%, 0); }
+  }
+  @keyframes reel-progress-fill {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes card-float-subtle {
+    0%, 100% { transform: translate3d(0, 0, 0); }
+    50% { transform: translate3d(0, -4px, 0); }
+  }
+  .reel-kb-a { animation: reel-ken-burns-a 8.5s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
+  .reel-kb-b { animation: reel-ken-burns-b 8.5s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
+  .reel-progress {
+    transform-origin: left;
+    animation: reel-progress-fill var(--reel-ms, 4200ms) linear forwards;
+  }
+  .card-idle-float { animation: card-float-subtle 5.4s ease-in-out infinite; }
+  .reel-paused { animation-play-state: paused !important; }
+}
 
 /* hero: a warm circular champagne aura behind the Möbius circle, and a soft cream pool under the headline */
 .hero-haze {
