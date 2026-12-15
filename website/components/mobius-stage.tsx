@@ -18,6 +18,7 @@ import {
   TAU,
   type MobiusPose,
 } from "@/lib/ribbon";
+import { RING_AT, ringIntro } from "@/lib/intro";
 import HeroRibbon from "./hero-ribbon";
 
 const GLIDE_START = 0.1;
@@ -32,6 +33,7 @@ const GLIDE_END = 0.9;
   - Exit: coils gently inward and dissolves into cream past #work, pausing rAF to save GPU.
 */
 export default function MobiusStage() {
+  const layerRef = useRef<HTMLDivElement>(null);
   const hazeRef = useRef<HTMLDivElement>(null);
   const wakeRibbonRef = useRef<(() => void) | null>(null);
   const poseRef = useRef<MobiusPose>({
@@ -62,6 +64,7 @@ export default function MobiusStage() {
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const target: MobiusPose = { ...poseRef.current };
+    const cur: MobiusPose = { ...poseRef.current }; // glides after the target; poseRef is what is drawn
     let raf = 0;
     let last = 0;
 
@@ -104,6 +107,8 @@ export default function MobiusStage() {
         : heroRect
           ? heroRect.top + heroRect.height * 0.5
           : navH + visibleHeroH * 0.5;
+
+      ringIntro.hero = { x: heroCx, y: heroCy, a: (heroRx + 0.17) * heroPxScale, b: 1.11 * heroPxScale };
 
       // Generous project cards nestled comfortably inside the wide golden conveyor belt
       const cardWidthPx = Math.round(Math.max(310, Math.min(548, vpW * 0.375)));
@@ -200,10 +205,29 @@ export default function MobiusStage() {
       target.active = exitRaw < 0.996;
     };
 
+    // What to draw: the gliding pose, or during the opening a pose on its way from the logo's small round ring.
+    const show = () => {
+      const p = poseRef.current;
+      Object.assign(p, cur);
+      const { k, alpha, logo } = ringIntro;
+      if (layerRef.current) layerRef.current.style.opacity = String(alpha);
+      if (k >= 1 || !logo) return;
+      const ringR = ((RING_AT.outer + RING_AT.inner) / 2) * logo.scale;
+      p.ellipseRx = mix(ELLIPSE_RY, cur.ellipseRx, k);
+      p.ellipseRy = mix(ELLIPSE_RY, cur.ellipseRy, k);
+      p.pxScale = mix(ringR / ELLIPSE_RY, cur.pxScale, k);
+      p.centerX = mix(logo.x, cur.centerX, k);
+      p.centerY = mix(logo.y, cur.centerY, k);
+      p.rotY = mix(0, cur.rotY, k) + Math.sin(k * Math.PI) * 0.5;
+      p.camTiltX = mix(0, cur.camTiltX, k);
+      p.camTiltZ = cur.camTiltZ - Math.sin(k * Math.PI) * 0.16;
+    };
+
     const applyHaze = () => {
+      show();
       if (!hazeRef.current) return;
       const p = poseRef.current;
-      const opacity = clamp01((1 - p.morph * 0.78) * (1 - p.exit));
+      const opacity = clamp01((1 - p.morph * 0.78) * (1 - p.exit)) * ringIntro.k;
       hazeRef.current.style.opacity = opacity.toFixed(3);
       hazeRef.current.style.transform = `translate3d(0, ${(p.centerY - window.innerHeight * 0.5).toFixed(1)}px, 0)`;
     };
@@ -213,7 +237,6 @@ export default function MobiusStage() {
       last = now;
       // Silky unhurried continuous glide harmonizing cleanly with Lenis lerp 0.085
       const k = reduce ? 1 : 1 - Math.exp(-(dt * 0.001) * 14.0);
-      const cur = poseRef.current;
 
       cur.morph += (target.morph - cur.morph) * k;
       cur.exit += (target.exit - cur.exit) * k;
@@ -249,7 +272,7 @@ export default function MobiusStage() {
 
       cur.active = target.active || cur.exit < 0.992;
       applyHaze();
-      publishBeltPose(cur);
+      publishBeltPose(poseRef.current);
 
       if (cur.active) {
         wakeRibbonRef.current?.();
@@ -258,7 +281,7 @@ export default function MobiusStage() {
       if (settled) {
         Object.assign(cur, target);
         applyHaze();
-        publishBeltPose(cur);
+        publishBeltPose(poseRef.current);
         raf = 0;
         last = 0;
         return;
@@ -270,13 +293,14 @@ export default function MobiusStage() {
     const kick = () => {
       measureTarget();
       if (reduce) {
-        Object.assign(poseRef.current, target);
+        Object.assign(cur, target);
         applyHaze();
         publishBeltPose(poseRef.current);
         wakeRibbonRef.current?.();
         return;
       }
       if (target.active) {
+        cur.active = true;
         poseRef.current.active = true;
         wakeRibbonRef.current?.();
       }
@@ -284,7 +308,8 @@ export default function MobiusStage() {
     };
 
     measureTarget();
-    Object.assign(poseRef.current, target);
+    Object.assign(cur, target);
+    ringIntro.redraw = kick;
     applyHaze();
     publishBeltPose(poseRef.current);
     wakeRibbonRef.current?.();
@@ -296,6 +321,7 @@ export default function MobiusStage() {
 
     return () => {
       cancelAnimationFrame(raf);
+      ringIntro.redraw = null;
       ro.disconnect();
       window.removeEventListener("scroll", kick);
       window.removeEventListener("resize", kick);
@@ -303,7 +329,7 @@ export default function MobiusStage() {
   }, []);
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
+    <div ref={layerRef} aria-hidden="true" data-ring-layer className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
       <div
         ref={hazeRef}
         className="hero-haze pointer-events-none absolute inset-0 will-change-transform"

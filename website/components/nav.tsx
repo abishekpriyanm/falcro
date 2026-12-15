@@ -32,10 +32,21 @@ const serviceIcons: Record<string, LucideIcon> = {
 
 const PANEL_EASE = [0.25, 1, 0.5, 1] as const;
 
-export function Logo({ className, as = "a" }: { className?: string; as?: "a" | "span" }) {
+// `home` marks the menu's own logo, the one the bird flies to: while it is away only the ring is there (globals.css).
+export function Logo({ className, as = "a", home = false }: { className?: string; as?: "a" | "span"; home?: boolean }) {
   const mark = (
     <>
-      <img src="/falcro-mark.png" alt="" width={44} height={38} className="h-[38px] w-auto" aria-hidden="true" />
+      {home ? (
+        <span data-home-mark aria-hidden="true" className="relative block h-[38px] w-[44px]">
+          <img src="/intro/ring-small.webp" alt="" width={44} height={38} className="home-ring absolute inset-0 size-full" />
+          <img src="/falcro-mark.png" alt="" width={44} height={38} className="home-mark absolute inset-0 size-full" />
+          <span className="shine absolute inset-0">
+            <i />
+          </span>
+        </span>
+      ) : (
+        <img src="/falcro-mark.png" alt="" width={44} height={38} className="h-[38px] w-auto" aria-hidden="true" />
+      )}
       <span aria-hidden="true" className="grid leading-none">
         <span className="font-display text-[1.32rem] font-normal tracking-[0.06em] text-ink">FALCRO</span>
         <span className="mt-[3px] pl-[0.2em] font-display text-[0.6rem] font-medium tracking-[0.42em] text-champagne-ink">GROUPS</span>
@@ -202,7 +213,7 @@ export default function Nav() {
           Skip to content
         </a>
         <div className="mx-auto flex h-[72px] max-w-[1240px] items-center justify-between gap-6 px-5 sm:px-8">
-          <Logo />
+          <Logo home />
 
           <nav aria-label="Main" className="hidden lg:block" onMouseLeave={() => setHovered(null)}>
             <ul className="flex items-center gap-1">

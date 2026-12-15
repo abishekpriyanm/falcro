@@ -116,6 +116,37 @@ html.lenis, html.lenis body { height: auto; }
   .blur-word { display: inline-block; }
 }
 
+/* the opening (components/intro.tsx): a cream cover with the logo, over the page but under the ring and the bird. The
+   ring draws itself with CSS, so it starts before the page's script has arrived. */
+@property --drawn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes ring-draw { from { --drawn: 0deg } to { --drawn: 372deg } }
+@keyframes shine { from { transform: translateX(-130%) skewX(-18deg) } to { transform: translateX(330%) skewX(-18deg) } }
+.intro { display: none; }
+.intro-on .intro { display: grid; place-items: center; position: fixed; inset: 0; z-index: 60; background: var(--color-bg); cursor: pointer; }
+.intro-on .intro-light { z-index: 63; background: none; pointer-events: none; }
+.intro-on [data-ring-layer] { z-index: 61; opacity: 0; }
+.intro-on .blur-word, .intro-on .rise-in { animation-play-state: paused; }
+.intro-mark { position: relative; height: clamp(170px, 36vmin, 320px); aspect-ratio: 510 / 440; }
+.intro-mark > * { position: absolute; inset: 0; }
+.intro-on .intro-ring {
+  background: url(/intro/ring.webp) center / 100% 100% no-repeat;
+  -webkit-mask-image: conic-gradient(from 200deg at 54.8% 58.64%, #000 calc(var(--drawn) - 12deg), transparent var(--drawn));
+  mask-image: conic-gradient(from 200deg at 54.8% 58.64%, #000 calc(var(--drawn) - 12deg), transparent var(--drawn));
+  animation: ring-draw 860ms cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+.intro-on .intro-arcs { background: url(/intro/arcs.webp) center / 100% 100% no-repeat; opacity: 0; }
+.intro-bird { position: fixed; inset: 0; z-index: 62; width: 100%; height: 100%; pointer-events: none; }
+
+/* a band of light that shows only on the logo itself */
+.shine { overflow: hidden; pointer-events: none; -webkit-mask: url(/falcro-mark.png) center / 100% 100% no-repeat; mask: url(/falcro-mark.png) center / 100% 100% no-repeat; }
+.shine > i { position: absolute; inset-block: -10%; left: 0; width: 32%; transform: translateX(-130%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgb(255 246 218 / 0.92), transparent); }
+
+/* the menu's own logo: only the ring while the bird is out, whole again when it lands */
+.home-ring { opacity: 0; }
+.bird-away .home-ring { opacity: 1; }
+.bird-away .home-mark { opacity: 0; }
+.bird-home .shine > i { animation: shine 900ms cubic-bezier(0.4, 0, 0.2, 1) 120ms both; }
+
 /* how a business grows: the gold thread reaches each stage in turn as the reader scrolls. Its section must clip, not
    hide, its overflow, or the thread would follow the section's own scroll instead of the page's. */
 @supports ((animation-timeline: view()) and (animation-range: entry)) {

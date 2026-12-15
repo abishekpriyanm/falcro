@@ -12,7 +12,7 @@ import Process from "@/components/process";
 import QuoteForm from "@/components/quote-form";
 import HeroStage from "@/components/hero-stage";
 import MobiusStage from "@/components/mobius-stage";
-import Magnet from "@/components/magnet";
+import Intro from "@/components/intro";
 import Services from "@/components/services";
 import Work from "@/components/work";
 import WhyFalcro from "@/components/why-falcro";
@@ -46,6 +46,7 @@ export default function Home() {
 
   return (
     <>
+      <Intro />
       <MobiusStage />
       <Nav />
 
@@ -75,14 +76,12 @@ export default function Home() {
               {hero.text}
             </p>
             <div className="rise-in mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center" style={{ ["--d" as string]: "260ms" }}>
-              <Magnet className="w-full sm:w-auto">
-                <Button asChild size="lg" className="w-full sm:w-auto">
-                  <a href="#quote">
-                    {QUOTE}
-                    <ArrowRight className="size-[18px] transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
-                  </a>
-                </Button>
-              </Magnet>
+              <Button asChild size="lg" className="w-full sm:w-auto">
+                <a href="#quote">
+                  {QUOTE}
+                  <ArrowRight className="size-[18px] transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
+                </a>
+              </Button>
               <Button asChild variant="secondary" size="lg" className="w-full sm:w-auto">
                 <a href={projects.length ? "#work" : "#try"}>
                   {projects.length ? "Explore our work" : "Explore a live example"}

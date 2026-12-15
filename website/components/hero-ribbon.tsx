@@ -627,6 +627,8 @@ export default function HeroRibbon({
     let w = 0;
     let h = 0;
     let dpr = 1;
+    let detail = 1.5; // the most pixels per CSS pixel; comes down by itself on a device that cannot keep up
+    let slow = 0;
     let raf = 0;
     let visible = true;
     let start = 0;
@@ -785,7 +787,7 @@ export default function HeroRibbon({
     const size = () => {
       const r = canvas.getBoundingClientRect();
       // Cap DPR at 1.5 so Retina/HiDPI renders ~44% fewer pixels at silky 60-120fps with identical satin sheen
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, detail);
       w = r.width;
       h = r.height;
       canvas.width = Math.max(1, Math.round(w * dpr));
@@ -1190,9 +1192,17 @@ export default function HeroRibbon({
 
     const tick = (t: number) => {
       if (!start) start = t;
-      const dt = last ? Math.min(64, t - last) : 16;
+      const gap = last ? t - last : 0;
+      const dt = last ? Math.min(64, gap) : 16;
       last = t;
       clock += dt;
+      // A run of slow frames: draw fewer pixels, in two steps. A single long gap (a tab change) does not count.
+      slow = gap > 26 && gap < 250 ? slow + 1 : Math.max(0, slow - 0.5);
+      if (slow > 14 && detail > 0.8) {
+        detail = detail > 1 ? 1 : 0.75;
+        slow = 0;
+        size();
+      }
 
       // Frame-rate independent exponential spring damping for silky gyroscopic smoothness
       const k = 1 - Math.exp(-(dt * 0.001) * 3.4);
