@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
+import MobileBar from "@/components/mobile-bar";
+import ScrollProgress from "@/components/scroll-progress";
 import SmoothScroll from "@/components/smooth-scroll";
+import { INTRO_SCRIPT } from "@/lib/intro";
 import "./globals.css";
 
 // Plus Jakarta Sans for headings (bold, geometric), Inter for text, JetBrains Mono for small labels.
@@ -21,9 +24,9 @@ export const metadata: Metadata = {
   // CLIENT: add metadataBase and alternates.canonical once the domain is live.
   openGraph: {
     type: "website",
-    title: "Falcro Groups: the digital tools your business runs on",
-    description: "Websites, apps, business software, branding, AI automation and SEO optimization, from Chennai.",
-    images: ["/share.jpg"],
+    title: "Falcro Groups: your business deserves better digital experiences",
+    description: "Websites, apps, business software, AI, branding and SEO optimization, from Chennai.",
+    images: [{ url: "/share.jpg", width: 1200, height: 630, alt: "Falcro Groups. Your business deserves better digital experiences." }],
   },
   twitter: { card: "summary_large_image" },
 };
@@ -39,26 +42,25 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${display.variable} ${text.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        {/* The intro plays once per tab: later loads get the short version. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{if(sessionStorage.getItem("falcro-intro"))document.documentElement.classList.add("intro-seen");else sessionStorage.setItem("falcro-intro","1")}catch(e){}`,
-          }}
-        />
+        {/* The opening plays once per tab: later loads go straight to the page. */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
         {/* With scripts off, scroll reveals would stay at their start state: show everything at once. */}
         <noscript>
           <style>{`[data-reveal],[data-reveal] *{opacity:1!important;transform:none!important}`}</style>
         </noscript>
       </head>
       <body>
+        <ScrollProgress />
         <SmoothScroll />
         {children}
+        <MobileBar />
         <Toaster
           position="bottom-center"
           offset={88}
+          mobileOffset={{ bottom: 96, left: 16, right: 16 }}
           toastOptions={{
             classNames: {
-              toast: "!rounded-[14px] !border !border-line !bg-raised !text-ink !shadow-lift !font-sans",
+              toast: "!rounded-card !border !border-line !bg-raised !text-ink !shadow-lift !font-sans",
               description: "!text-ink-soft",
             },
           }}
