@@ -15,14 +15,11 @@ import {
   RAIL_HALF_THICKNESS,
   RAIL_HALF_WIDTH,
   smootherstep,
-  TAU,
   type MobiusPose,
 } from "@/lib/ribbon";
+import { GLIDE_END, GLIDE_START } from "@/lib/belt-steps";
 import { RING_AT, ringIntro } from "@/lib/intro";
 import HeroRibbon from "./hero-ribbon";
-
-const GLIDE_START = 0.1;
-const GLIDE_END = 0.9;
 
 /*
   Persistent full-viewport WebGL2 stage for the Möbius sculpture.
@@ -119,7 +116,40 @@ export default function MobiusStage() {
       target.cardWidthPx = cardWidthPx;
       target.cardHeightPx = cardHeightPx;
 
-      // On reduced-motion OR mobile (< 768px), keep the hero Mobius crisp in the hero and exit cleanly before #work
+      // Phones: as the hero leaves, the ring lies down and widens into a band behind the row of cards, and from there it
+      // travels with the page. Nothing is held.
+      const row = !reduce && !isDesktop ? workEl?.querySelector("[data-belt-row]")?.getBoundingClientRect() : null;
+      if (row && heroRect) {
+        const k = smootherstep(vpH * 0.94, vpH * 0.4, row.top);
+        const tilt = 0.08;
+        const rz = 0.5;
+        const front = rz * (1 - CONVEYOR_FLAT_K) * Math.cos(tilt);
+        const persp = DEFAULT_VIEW.distance / (DEFAULT_VIEW.distance - front);
+        const halfW = 0.84;
+        const scale = (row.height + 56) / (2 * halfW * persp);
+        const drop = rz * (1 - CONVEYOR_FLAT_K) * Math.sin(tilt) * scale * persp;
+        target.morph = k;
+        target.exit = 0;
+        target.beltPos = 0;
+        target.beltOffset = 0;
+        target.rotY = mix(DEFAULT_VIEW.rotY, 0, k);
+        target.ellipseRx = mix(heroRx, 2.2, k);
+        target.ellipseRy = mix(ELLIPSE_RY, rz, k);
+        target.halfWidth = mix(HALF_WIDTH, halfW, k);
+        target.halfThick = mix(HALF_THICKNESS, RAIL_HALF_THICKNESS, k);
+        target.planeTilt = -Math.PI * 0.5 * k;
+        target.camTiltX = mix(DEFAULT_VIEW.rotX, tilt, k);
+        target.camTiltZ = Math.sin(k * Math.PI) * 0.05;
+        target.cameraDistance = DEFAULT_VIEW.distance;
+        target.centerX = heroCx;
+        target.centerY = mix(heroCy, row.top + row.height * 0.5 - drop, k);
+        target.pxScale = mix(heroPxScale, scale, k);
+        target.filamentS = 0;
+        target.active = row.bottom > -80;
+        return;
+      }
+
+      // Reduced motion: the ring stays as it is in the hero and is gone before #work.
       if (reduce || !isDesktop || !workEl) {
         const heroExit = heroRect ? smootherstep(vpH * 0.55, vpH * 0.08, heroRect.bottom) : 0;
         target.morph = 0;
@@ -154,11 +184,10 @@ export default function MobiusStage() {
       const trackSpan = Math.max(1, workH - vpH);
       const trackProgress = clamp01(-workTop / trackSpan);
 
-      // Gentle magnetic detent easing: glides silky-smooth continuously while softly settling on each card
+      // lib/belt-steps.ts moves the page from one project's resting place to the next; the belt follows it
       const maxIdx = Math.max(0, projectCount - 1);
       const beltProgress = clamp01((trackProgress - GLIDE_START) / (GLIDE_END - GLIDE_START));
-      const rawPos = beltProgress * maxIdx;
-      const beltPos = maxIdx > 0 ? Math.max(0, Math.min(maxIdx, rawPos - 0.085 * Math.sin(rawPos * TAU))) : 0;
+      const beltPos = beltProgress * maxIdx;
 
       // Clean decisive exit right as #work unpins so #try slides in spotless
       const exitRaw = smootherstep(vpH * 0.98, vpH * 0.58, workBottom);
@@ -252,7 +281,8 @@ export default function MobiusStage() {
       cur.camTiltZ += (target.camTiltZ - cur.camTiltZ) * k;
       cur.cameraDistance += (target.cameraDistance - cur.cameraDistance) * k;
       cur.centerX += (target.centerX - cur.centerX) * k;
-      cur.centerY += (target.centerY - cur.centerY) * k;
+      // a band under cards that the finger moves must not trail behind them
+      cur.centerY += (target.centerY - cur.centerY) * (target.isDesktop ? k : mix(k, 1, target.morph));
       cur.pxScale += (target.pxScale - cur.pxScale) * k;
       cur.filamentS += (target.filamentS - cur.filamentS) * k;
       cur.cardWidthPx = target.cardWidthPx;

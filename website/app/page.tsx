@@ -16,6 +16,7 @@ import Intro from "@/components/intro";
 import Services from "@/components/services";
 import Work from "@/components/work";
 import WhyFalcro from "@/components/why-falcro";
+import Facts from "@/components/facts";
 import Faq from "@/components/faq";
 import RibbonLine from "@/components/ribbon-line";
 import Spotlight from "@/components/spotlight";
@@ -57,6 +58,7 @@ export default function Home() {
             <div aria-hidden="true" className="hero-pool pointer-events-none absolute top-1/2 left-1/2 -z-10 hidden h-[60%] w-[min(86%,660px)] -translate-x-1/2 -translate-y-1/2 sm:block" />
             <h1
               id="hero-h"
+              data-hero-copy
               className="text-[clamp(2rem,min(4.6vw,6.2svh),3.75rem)] leading-[1.04] font-bold tracking-[-0.032em] text-ink"
               aria-label={hero.headline.join(" ")}
             >
@@ -72,9 +74,11 @@ export default function Home() {
                 </span>
               ))}
             </h1>
-            <p className="rise-in mt-5 max-w-[34rem] text-[1.02rem] leading-relaxed text-ink-soft sm:text-[1.14rem]" style={{ ["--d" as string]: "200ms" }}>
+            <div data-hero-copy>
+              <p className="rise-in mt-5 max-w-[34rem] text-[1.02rem] leading-relaxed text-ink-soft sm:text-[1.14rem]" style={{ ["--d" as string]: "200ms" }}>
               {hero.text}
-            </p>
+              </p>
+            </div>
             <div className="rise-in mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center" style={{ ["--d" as string]: "260ms" }}>
               <Button asChild size="lg" className="w-full sm:w-auto">
                 <a href="#quote">
@@ -94,17 +98,7 @@ export default function Home() {
 
         {/* FACTS: checkable statements, no counts */}
         <Container className="relative z-[10]">
-          <ul
-            aria-label="About Falcro Groups"
-            className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-line-strong py-4 text-center text-[0.95rem] leading-snug text-ink lg:flex lg:justify-center lg:gap-x-6 lg:py-5"
-          >
-            {facts.map((f, i) => (
-              <li key={f} className="flex items-center justify-center gap-6">
-                {i > 0 ? <span aria-hidden="true" className="hidden size-1.5 rounded-full bg-champagne lg:block" /> : null}
-                <span>{f}</span>
-              </li>
-            ))}
-          </ul>
+          <Facts facts={facts} />
         </Container>
 
         {/* OUR WORK: directly follows the hero so the Möbius morphs straight into the horizontal project showcase */}

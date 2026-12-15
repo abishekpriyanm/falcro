@@ -2,15 +2,21 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Globe, Layers, LayoutDashboard, Smartphone, X, type LucideIcon } from "lucide-react";
 import type { Product, Project } from "@/lib/content";
 import { projectConveyorCard, smootherstep, subscribeBeltPose, type MobiusPose } from "@/lib/ribbon";
-import { scrollToId, scrollToY } from "@/lib/scroll";
+import { beltSteps, stretchOf } from "@/lib/belt-steps";
+import { glideTo, scrollToId } from "@/lib/scroll";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
 import Spotlight from "./spotlight";
 import { Button } from "./ui/button";
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const kinds: Record<Product["kind"], { icon: LucideIcon; one: string; many: string }> = {
   website: { icon: Globe, one: "Website", many: "websites" },
@@ -18,15 +24,11 @@ const kinds: Record<Product["kind"], { icon: LucideIcon; one: string; many: stri
   software: { icon: LayoutDashboard, one: "Business software", many: "business systems" },
 };
 
-const GLIDE_START = 0.1;
-const GLIDE_END = 0.9;
-
-/* Our work: desktop/tablet mounts every project directly INSIDE the broad flat width of the stationary
-   edge-to-edge brushed-bronze conveyor belt (zero peeking back loop, silky scroll damping via subscribeBeltPose).
-   Active project cards play smooth looping Amboras-style preview reels crafted directly from real project screenshots
-   (auto-crossfading deliverables, gentle Ken Burns motion, sweeping gold progress line, pause on hover).
-   Clicking a side card glides the belt smoothly to center it; clicking the active card opens its full Radix modal.
-   Mobile uses a native horizontal snap carousel; reduced motion uses a clean static grid. */
+/* Our work. Wide screens: the ring of the hero lies down into a wide gold belt that carries the projects. The section is
+   pinned, one scroll moves one project (lib/belt-steps.ts), and the belt and the cards move as one thing
+   (subscribeBeltPose). Clicking a side card brings it to the middle; clicking the middle one opens it.
+   Phones: the same ring opens into a band behind a row that the reader swipes; the page is never held.
+   Reduced motion: a plain grid. Pictures never change by themselves; everything a project holds is in its popup. */
 export default function Work({ projects }: { projects: Project[] }) {
   const still = useStill();
   const [isDesktop, setIsDesktop] = useState<boolean | null>(null);
@@ -46,7 +48,38 @@ export default function Work({ projects }: { projects: Project[] }) {
   return <WorkConveyorBelt projects={projects} />;
 }
 
+// The one sign of where the reader is: the projects' own names.
+function ProjectNames({ projects, active, onPick, className }: { projects: Project[]; active: number; onPick: (i: number) => void; className?: string }) {
+  if (projects.length < 2) return null;
+  return (
+    <div role="group" aria-label="Projects" className={cn("flex items-center justify-center", className)}>
+      {projects.map((p, i) => (
+        <button
+          key={p.customer}
+          type="button"
+          onClick={() => onPick(i)}
+          aria-current={i === active ? "true" : undefined}
+          className={cn(
+            "relative min-h-11 cursor-pointer whitespace-nowrap transition-colors duration-200 ease-out-quart",
+            i === active ? "font-medium text-ink" : "text-slate hover:text-ink",
+          )}
+        >
+          {p.customer}
+          <span
+            aria-hidden="true"
+            className={cn(
+              "absolute inset-x-0 bottom-1.5 h-[2px] origin-center rounded-full bg-champagne transition-transform duration-300 ease-out-quart",
+              i === active ? "scale-x-100" : "scale-x-0",
+            )}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function WorkMobile({ projects, staticGrid }: { projects: Project[]; staticGrid: boolean }) {
+  const sectionRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLUListElement>(null);
   const [active, setActive] = useState(0);
 
@@ -73,29 +106,35 @@ function WorkMobile({ projects, staticGrid }: { projects: Project[]; staticGrid:
     return () => el.removeEventListener("scroll", onScroll);
   }, [staticGrid]);
 
+  // The cards come in from the right, onto the band, while it settles.
+  useGSAP(
+    () => {
+      if (staticGrid) return;
+      // moves what is in each slot, not the slot: a snapping row scrolls after its slots
+      gsap.from(gsap.utils.toArray("li > *", scrollerRef.current), {
+        x: (i) => window.innerWidth * (0.95 + i * 0.12),
+        ease: "power2.out",
+        stagger: 0.12,
+        scrollTrigger: { trigger: scrollerRef.current, start: "top 76%", end: "top 40%", scrub: 0.4 },
+      });
+      gsap.from("[data-work-head]", { opacity: 0, y: 14, ease: "none", scrollTrigger: { trigger: scrollerRef.current, start: "top 52%", end: "top 40%", scrub: 0.4 } });
+    },
+    { scope: sectionRef, dependencies: [staticGrid], revertOnUpdate: true },
+  );
+
   const jump = (idx: number) => {
     const el = scrollerRef.current;
     const node = el?.children[idx] as HTMLElement | undefined;
     if (!el || !node) return;
-    el.scrollTo({
-      left: node.offsetLeft - (el.clientWidth - node.offsetWidth) * 0.5,
-      behavior: staticGrid ? "instant" : "smooth",
-    });
+    el.scrollTo({ left: node.offsetLeft - (el.clientWidth - node.offsetWidth) * 0.5, behavior: "smooth" });
   };
 
   return (
-    <section id="work" data-belt-count={projects.length} aria-labelledby="work-h" className="relative z-[20] bg-bg py-16 sm:py-24">
-      <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
-        <div className="mb-8 flex items-end justify-between gap-4">
-          <h2 id="work-h" className="text-[clamp(2rem,4vw,3.25rem)] leading-[1.06] tracking-[-0.03em] text-ink">
-            Our work
-          </h2>
-          {!staticGrid && projects.length > 1 ? (
-            <span className="font-mono text-[0.84rem] text-slate tabular">
-              {String(active + 1).padStart(2, "0")} / {String(projects.length).padStart(2, "0")}
-            </span>
-          ) : null}
-        </div>
+    <section ref={sectionRef} id="work" data-belt-count={projects.length} aria-labelledby="work-h" className={cn("relative z-[10] py-16 sm:py-24", staticGrid && "bg-bg")}>
+      <div data-work-head className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
+        <h2 id="work-h" className={cn("text-[clamp(2rem,4vw,3.25rem)] leading-[1.06] tracking-[-0.03em] text-ink", staticGrid ? "mb-8" : "mb-14")}>
+          Our work
+        </h2>
       </div>
 
       {staticGrid ? (
@@ -109,39 +148,22 @@ function WorkMobile({ projects, staticGrid }: { projects: Project[]; staticGrid:
           </ul>
         </div>
       ) : (
-        <>
+        <div className="overflow-x-clip">
           <ul
             ref={scrollerRef}
-            className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            data-belt-row
+            className="flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {projects.map((p) => (
-              <li key={p.customer} className="w-[86vw] max-w-[400px] shrink-0 snap-center">
-                <ProjectCard project={p} />
+              <li key={p.customer} className="w-[84vw] max-w-[400px] shrink-0 snap-center">
+                <div className="h-full">
+                  <ProjectCard project={p} />
+                </div>
               </li>
             ))}
           </ul>
-          {projects.length > 1 ? (
-            <div className="flex justify-center">
-              {projects.map((p, idx) => (
-                <button
-                  key={p.customer}
-                  type="button"
-                  onClick={() => jump(idx)}
-                  aria-label={`Show ${p.customer}`}
-                  aria-pressed={idx === active}
-                  className="group grid h-11 min-w-6 cursor-pointer place-items-center px-1"
-                >
-                  <span
-                    className={cn(
-                      "block h-2 rounded-full transition-[width,background-color] duration-250 ease-out-quart",
-                      idx === active ? "w-7 bg-champagne" : "w-2 bg-line-strong group-hover:bg-champagne/60",
-                    )}
-                  />
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </>
+          <ProjectNames projects={projects} active={active} onPick={jump} className="mt-12 gap-x-4 px-3 text-[0.82rem]" />
+        </div>
       )}
     </section>
   );
@@ -153,6 +175,7 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
   const slotRefs = useRef<(HTMLLIElement | null)[]>([]);
   const shadeRefs = useRef<(HTMLDivElement | null)[]>([]);
   const phoneRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const labelRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
   const activeIdxRef = useRef(0);
   const count = projects.length;
@@ -194,6 +217,13 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
 
       const appear = smootherstep(0.62, 0.96, pose.morph);
       const exitFade = 1 - smootherstep(0.0, 0.36, pose.exit);
+      // the heading and the names come in once the belt lies still, so they never sit on moving gold
+      const label = smootherstep(0.9, 0.995, pose.morph) * exitFade;
+      for (const el of labelRefs.current) {
+        if (!el) continue;
+        el.style.opacity = label.toFixed(3);
+        el.style.visibility = label < 0.01 ? "hidden" : "visible";
+      }
 
       const rounded = Math.max(0, Math.min(maxIdx, Math.round(pose.beltPos)));
       if (rounded !== activeIdxRef.current) {
@@ -247,14 +277,12 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
     };
   }, [count, maxIdx]);
 
+  useEffect(() => (sectionRef.current && count > 1 ? beltSteps(sectionRef.current, count) : undefined), [count]);
+
   const jumpToProject = (idx: number) => {
     const section = sectionRef.current;
     if (!section || maxIdx === 0) return;
-    const clamped = Math.max(0, Math.min(maxIdx, idx));
-    const sectionTop = window.scrollY + section.getBoundingClientRect().top;
-    const travel = Math.max(1, section.offsetHeight - window.innerHeight);
-    const p = GLIDE_START + (clamped / maxIdx) * (GLIDE_END - GLIDE_START);
-    scrollToY(sectionTop + travel * p);
+    glideTo(stretchOf(section, count).stops[Math.max(0, Math.min(maxIdx, idx))], 0.95);
   };
 
   return (
@@ -267,59 +295,15 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
       style={{ height: `calc(100svh + ${count * 62}svh)` }}
     >
       <div className="sticky top-0 flex h-[100svh] flex-col justify-between overflow-x-clip pt-[84px] pb-6 sm:pb-8">
-        {/* Top bar aligned with page container */}
-        <div className="relative z-40 mx-auto flex w-full max-w-[1240px] items-end justify-between gap-6 px-5 sm:px-8">
+        <div
+          ref={(el) => {
+            labelRefs.current[0] = el;
+          }}
+          className="relative z-40 mx-auto w-full max-w-[1240px] px-5 opacity-0 sm:px-8"
+        >
           <h2 id="work-h" className="text-[clamp(2rem,3.8vw,3.1rem)] leading-[1.05] tracking-[-0.03em] text-ink">
             Our work
           </h2>
-
-          {count > 1 ? (
-            <div className="flex items-center gap-4">
-              <span className="font-mono text-[0.86rem] font-medium text-ink tabular" aria-live="polite">
-                {String(activeIdx + 1).padStart(2, "0")} <span className="text-slate">/</span> {String(count).padStart(2, "0")}
-              </span>
-
-              <div className="hidden items-center gap-2 sm:flex" role="group" aria-label="Move conveyor to project">
-                {projects.map((p, idx) => {
-                  const selected = idx === activeIdx;
-                  return (
-                    <button
-                      key={p.customer}
-                      type="button"
-                      onClick={() => jumpToProject(idx)}
-                      aria-label={`Move to ${p.customer}`}
-                      aria-pressed={selected}
-                      className={cn(
-                        "h-2 cursor-pointer rounded-full transition-[width,background-color,transform] duration-250 ease-out-quart active:scale-95",
-                        selected ? "w-8 bg-champagne" : "w-2 bg-line-strong hover:bg-champagne/70",
-                      )}
-                    />
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => jumpToProject(activeIdx - 1)}
-                  disabled={activeIdx === 0}
-                  aria-label="Previous project"
-                  className="grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised/90 text-ink shadow-soft backdrop-blur-sm transition-[transform,background-color,border-color,opacity] duration-150 ease-out-quart hover:border-champagne hover:bg-champagne-wash active:scale-[0.96] disabled:cursor-default disabled:opacity-40 disabled:hover:border-line-strong disabled:hover:bg-raised/90"
-                >
-                  <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => jumpToProject(activeIdx + 1)}
-                  disabled={activeIdx === maxIdx}
-                  aria-label="Next project"
-                  className="grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised/90 text-ink shadow-soft backdrop-blur-sm transition-[transform,background-color,border-color,opacity] duration-150 ease-out-quart hover:border-champagne hover:bg-champagne-wash active:scale-[0.96] disabled:cursor-default disabled:opacity-40 disabled:hover:border-line-strong disabled:hover:bg-raised/90"
-                >
-                  <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
-                </button>
-              </div>
-            </div>
-          ) : null}
         </div>
 
         {/* Conveyor Arena — cards ride inside the broad flat width of the full-width gold belt */}
@@ -353,32 +337,13 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
           </ul>
         </div>
 
-        {/* Minimal typographic project track with crisp gold hairline indicator (zero bulky pill box) */}
-        <div className="relative z-40 mx-auto hidden w-full max-w-[1240px] items-center justify-center gap-8 px-5 sm:px-8 md:flex">
-          {projects.map((p, idx) => {
-            const isActive = idx === activeIdx;
-            const isPast = idx < activeIdx;
-            return (
-              <button
-                key={p.customer}
-                type="button"
-                onClick={() => jumpToProject(idx)}
-                className={cn(
-                  "relative cursor-pointer py-2 text-[0.88rem] transition-colors duration-150 ease-out-quart active:scale-[0.97]",
-                  isActive ? "font-medium text-ink" : isPast ? "text-champagne-ink hover:text-ink" : "text-slate hover:text-ink",
-                )}
-              >
-                {p.customer}
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute inset-x-0 bottom-0 h-[1.5px] origin-center rounded-full bg-champagne transition-transform duration-200 ease-out-quart",
-                    isActive ? "scale-x-100" : "scale-x-0",
-                  )}
-                />
-              </button>
-            );
-          })}
+        <div
+          ref={(el) => {
+            labelRefs.current[1] = el;
+          }}
+          className="relative z-40 opacity-0"
+        >
+          <ProjectNames projects={projects} active={activeIdx} onPick={jumpToProject} className="gap-8 text-[0.9rem]" />
         </div>
       </div>
     </section>
@@ -407,8 +372,6 @@ function ProjectCard({
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const [viewAll, setViewAll] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [reelInfo, setReelInfo] = useState<{ name: string; count: string } | null>(null);
   const still = useStill();
   const activeItem = p.products[activeIdx] ?? p.products[0];
   const hasMultiple = p.products.length > 1;
@@ -436,15 +399,6 @@ function ProjectCard({
         }
       }}
     >
-      {/* Side cards glide smoothly into center on click; the active card floats softly and plays its looping showcase reel */}
-      <div
-        className={cn(
-          "h-full",
-          conveyor && isFront && !still && !open && !hovered && "card-idle-float",
-        )}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-      >
       <Spotlight className="h-full rounded-card">
         <article
           className={cn(
@@ -456,14 +410,7 @@ function ProjectCard({
                 : "border-line-strong shadow-soft hover:border-champagne/80 hover:shadow-lift",
           )}
         >
-          <Preview
-            project={p}
-            conveyor={conveyor}
-            playReel={conveyor && isFront && !still && !open}
-            paused={hovered}
-            onSlideChange={setReelInfo}
-            phoneWrapRef={phoneWrapRef}
-          />
+          <Preview project={p} conveyor={conveyor} phoneWrapRef={phoneWrapRef} />
           {conveyor ? (
             <div
               ref={turnShadeRef}
@@ -473,8 +420,7 @@ function ProjectCard({
           ) : null}
           <div className={cn("relative z-10 flex flex-col", conveyor ? "shrink-0 px-4 py-3 sm:px-5 sm:py-3.5" : "flex-1 p-5")}>
             <div className="min-w-0">
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className={cn("shrink-0 leading-tight tracking-[-0.02em] text-ink", conveyor ? "text-[1.18rem] lg:text-[1.28rem]" : "text-[1.4rem]")}>
+                <h3 className={cn("leading-tight tracking-[-0.02em] text-ink", conveyor ? "text-[1.18rem] lg:text-[1.28rem]" : "text-[1.4rem]")}>
                   <Dialog.Trigger
                     onFocus={conveyor && !isFront ? onFocusBelt : undefined}
                     className="cursor-pointer text-left outline-none after:absolute after:inset-0"
@@ -482,17 +428,6 @@ function ProjectCard({
                     {p.customer}
                   </Dialog.Trigger>
                 </h3>
-                {conveyor && isFront && reelInfo ? (
-                  <span
-                    aria-hidden="true"
-                    className="inline-flex min-w-0 items-center gap-1.5 text-[0.74rem] font-medium text-champagne-ink"
-                  >
-                    <span className="size-1.5 shrink-0 rounded-full bg-champagne" />
-                    <span className="truncate">{reelInfo.name}</span>
-                    <span className="shrink-0 font-mono text-[0.68rem] text-slate tabular">{reelInfo.count}</span>
-                  </span>
-                ) : null}
-              </div>
               <p className={cn("mt-0.5 text-ink-soft", conveyor ? "line-clamp-2 text-[0.84rem] leading-[1.35]" : "mt-1.5 text-[1rem]")}>{p.about}</p>
             </div>
             <div className={cn("flex items-center justify-between gap-2", conveyor ? "pt-2.5" : "mt-auto flex-wrap pt-4")}>
@@ -511,7 +446,6 @@ function ProjectCard({
           </div>
         </article>
       </Spotlight>
-      </div>
 
       <Dialog.Portal>
         <Dialog.Overlay data-lenis-prevent className="fixed inset-0 z-60 bg-ink/50 backdrop-blur-[2px] data-[state=closed]:animate-[fade-out_160ms_ease-in] data-[state=open]:animate-[fade-in_200ms_ease-out]" />
@@ -729,130 +663,29 @@ function DeviceShowcase({ item }: { item: Product }) {
   );
 }
 
-const REEL_MS = 4200;
-
-function Preview({
-  project: p,
-  conveyor,
-  playReel = false,
-  paused = false,
-  onSlideChange,
-  phoneWrapRef,
-}: {
-  project: Project;
-  conveyor: boolean;
-  playReel?: boolean;
-  paused?: boolean;
-  onSlideChange?: (info: { name: string; count: string } | null) => void;
-  phoneWrapRef?: (el: HTMLDivElement | null) => void;
-}) {
-  const mainSlides = p.products.filter((i) => i.kind !== "app");
-  const slides = mainSlides.length > 0 ? mainSlides : [p.products[0]];
-  const appSlides = p.products.filter((i) => i.kind === "app" && !slides.includes(i));
-  const [slideIdx, setSlideIdx] = useState(0);
-  const [appIdx, setAppIdx] = useState(0);
-  const [cycleKey, setCycleKey] = useState(0);
-  const hasMultiMain = slides.length > 1;
-  const activeSlide = slides[slideIdx] ?? slides[0];
-
-  // Report current reel slide label cleanly into the card title row (zero overlay on screenshots)
-  useEffect(() => {
-    if (!onSlideChange) return;
-    if (!playReel || !hasMultiMain) {
-      onSlideChange(null);
-      return;
-    }
-    onSlideChange({ name: activeSlide.name, count: `${slideIdx + 1}/${slides.length}` });
-  }, [onSlideChange, playReel, hasMultiMain, activeSlide.name, slideIdx, slides.length]);
-
-  // Smooth looping product walkthrough reel on the active front card (auto-resets when leaving spotlight)
-  useEffect(() => {
-    if (!playReel) {
-      setSlideIdx(0);
-      setAppIdx(0);
-      return;
-    }
-    if (paused) return;
-    if (slides.length <= 1 && appSlides.length <= 1) return;
-
-    const timer = window.setInterval(() => {
-      if (slides.length > 1) setSlideIdx((i) => (i + 1) % slides.length);
-      if (appSlides.length > 1) setAppIdx((i) => (i + 1) % appSlides.length);
-      setCycleKey((k) => k + 1);
-    }, REEL_MS);
-    return () => window.clearInterval(timer);
-  }, [playReel, paused, slides.length, appSlides.length]);
-
-  const kbClass = slideIdx % 2 === 0 ? "reel-kb-a" : "reel-kb-b";
-
+// One picture, and a phone beside it where the project has an app.
+function Preview({ project: p, conveyor, phoneWrapRef }: { project: Project; conveyor: boolean; phoneWrapRef?: (el: HTMLDivElement | null) => void }) {
+  const main = p.products.find((i) => i.kind !== "app") ?? p.products[0];
+  const app = p.products.find((i) => i.kind === "app" && i !== main);
   return (
-    <div
-      className={cn(
-        "relative overflow-hidden border-b border-line-strong bg-champagne-wash",
-        conveyor ? "min-h-0 flex-1 w-full" : "aspect-[16/10]",
-      )}
-    >
-      {/* Crossfading showcase layers with gentle origin-safe GPU Ken Burns motion */}
-      {slides.map((slide, idx) => {
-        const isCurrent = idx === slideIdx;
-        return (
+    <div className={cn("relative overflow-hidden border-b border-line-strong bg-champagne-wash", conveyor ? "min-h-0 w-full flex-1" : "aspect-[16/10]")}>
+      <img
+        src={main.image}
+        alt={main.alt}
+        width={1600}
+        height={1000}
+        loading={conveyor ? "eager" : "lazy"}
+        className="absolute inset-0 size-full origin-[38%_20%] object-cover object-top transition-transform duration-500 ease-out-quart group-hover:scale-[1.02]"
+      />
+      {app ? (
+        <div ref={phoneWrapRef} className="absolute top-[15%] right-[5%] aspect-[780/1688] w-[23.5%] will-change-transform">
           <img
-            key={slide.image}
-            src={slide.image}
-            alt={isCurrent ? slide.alt : ""}
-            aria-hidden={!isCurrent}
-            width={1600}
-            height={1000}
+            src={app.image}
+            alt=""
+            width={780}
+            height={1688}
             loading={conveyor ? "eager" : "lazy"}
-            className={cn(
-              "absolute inset-0 size-full origin-[38%_20%] object-cover object-top transition-[opacity,transform] duration-700 ease-out-expo will-change-[opacity,transform]",
-              isCurrent ? "opacity-100" : "pointer-events-none opacity-0 scale-[1.02]",
-              playReel && isCurrent && kbClass,
-              playReel && isCurrent && paused && "reel-paused",
-              !playReel && isCurrent && "group-hover:scale-[1.03]",
-            )}
-          />
-        );
-      })}
-
-      {/* Floating phone mockup crossfading across customer / delivery apps */}
-      {appSlides.length > 0 ? (
-        <div
-          ref={phoneWrapRef}
-          className="absolute top-[15%] right-[5%] w-[23.5%] aspect-[780/1688] will-change-transform"
-        >
-          {appSlides.map((app, idx) => {
-            const isCurrent = idx === appIdx;
-            return (
-              <img
-                key={app.image}
-                src={app.image}
-                alt=""
-                aria-hidden="true"
-                width={780}
-                height={1688}
-                loading={conveyor ? "eager" : "lazy"}
-                className={cn(
-                  "absolute inset-0 block size-full rounded-t-[0.85rem] border-x-[3px] border-t-[3px] border-ink object-cover object-top shadow-lift transition-[opacity,transform] duration-700 ease-out-expo",
-                  isCurrent ? "opacity-100 translate-y-0" : "pointer-events-none opacity-0 translate-y-2",
-                )}
-              />
-            );
-          })}
-        </div>
-      ) : null}
-
-      {/* Razor-thin sweeping gold timeline bar tracking the active showcase reel */}
-      {conveyor && playReel ? (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2.5px] bg-ink/20">
-          <div
-            key={`${p.customer}-${cycleKey}-${hasMultiMain ? slideIdx : 0}`}
-            style={{ "--reel-ms": `${hasMultiMain ? REEL_MS : 8500}ms` } as React.CSSProperties}
-            className={cn(
-              "reel-progress h-full bg-gradient-to-r from-[#c68b40] via-[#f2ca7d] to-[#e4b66c]",
-              !hasMultiMain && "[animation-iteration-count:infinite]",
-              paused && "reel-paused",
-            )}
+            className="block size-full rounded-t-[0.85rem] border-x-[3px] border-t-[3px] border-ink object-cover object-top shadow-lift"
           />
         </div>
       ) : null}
