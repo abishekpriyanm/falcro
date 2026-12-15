@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import MobileBar from "@/components/mobile-bar";
 import ScrollProgress from "@/components/scroll-progress";
 import SmoothScroll from "@/components/smooth-scroll";
+import { INTRO_SCRIPT } from "@/lib/intro";
 import "./globals.css";
 
 // Plus Jakarta Sans for headings (bold, geometric), Inter for text, JetBrains Mono for small labels.
@@ -41,12 +42,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${display.variable} ${text.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
-        {/* The intro plays once per tab: later loads get the short version. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `try{if(sessionStorage.getItem("falcro-intro"))document.documentElement.classList.add("intro-seen");else sessionStorage.setItem("falcro-intro","1")}catch(e){}`,
-          }}
-        />
+        {/* The opening plays once per tab: later loads go straight to the page. */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
         {/* With scripts off, scroll reveals would stay at their start state: show everything at once. */}
         <noscript>
           <style>{`[data-reveal],[data-reveal] *{opacity:1!important;transform:none!important}`}</style>

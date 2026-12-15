@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 // shadcn/ui Button, themed for Falcro: champagne is the only action colour, navy text on it (6.2:1).
 const buttonVariants = cva(
-  "group/btn relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-[background-color,border-color,box-shadow,transform,color] duration-300 ease-out-quart focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-55 active:scale-[0.98] [&_svg]:shrink-0",
+  "group/btn relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium transition-[background-color,border-color,box-shadow,transform,color] duration-300 ease-out-quart focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink disabled:pointer-events-none disabled:opacity-55 [&_svg]:shrink-0",
   {
     variants: {
       variant: {

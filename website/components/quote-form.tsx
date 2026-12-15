@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ArrowRight, LoaderCircle, Phone } from "lucide-react";
+import { ArrowRight, Check, LoaderCircle, Phone } from "lucide-react";
 import { company, services } from "@/lib/content";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
@@ -34,14 +34,19 @@ const schema = z.object({
   project: z.string().trim().min(10, "Write a line or two about what you need."),
 });
 type Values = z.infer<typeof schema>;
+// the same fields with nothing checked: a half-written phone number is worth keeping too
+const draft = z.object({ name: z.string(), phone: z.string(), email: z.string(), business: z.string(), service: z.string(), project: z.string() });
+const DRAFT = "falcro-quote";
 
 // Sent by the live example: the service chosen there, and the business name if the visitor typed one.
 export const SERVICE_EVENT = "falcro:service";
 export type ServiceChoice = { service: string; business?: string };
+// With no form service set, the request goes out through the visitor's own mail app, and the form says so before they press.
+const sendsByMailApp = !company.web3formsKey && !company.formEndpoint;
 const serviceName = (id: string) => services.find((s) => s.id === id)?.name ?? "Not sure yet";
 
 const field =
-  "h-12 w-full rounded-inner border border-line-strong bg-raised px-4 text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate/60 focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] aria-[invalid=true]:border-danger";
+  "h-12 w-full rounded-inner border border-slate/80 bg-raised px-4 text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] hover:border-slate focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] aria-[invalid=true]:border-danger";
 
 function Err({ id, msg }: { id: string; msg?: string }) {
   return (
@@ -54,6 +59,9 @@ function Err({ id, msg }: { id: string; msg?: string }) {
 export default function QuoteForm() {
   const [sending, setSending] = useState(false);
   const [mailed, setMailed] = useState(false);
+  const [sent, setSent] = useState<{ email: boolean; height: number } | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const thanks = useRef<HTMLHeadingElement>(null);
   const [chosen, setChosen] = useState(""); // a service picked elsewhere on the page, named at the top of the form
   const still = useStill();
   const {
@@ -62,11 +70,37 @@ export default function QuoteForm() {
     handleSubmit,
     setValue,
     getFieldState,
+    getValues,
+    watch,
     reset,
     formState: { errors, dirtyFields },
   } = useForm<Values>({ resolver: zodResolver(schema), defaultValues: { name: "", phone: "", email: "", business: "", service: "", project: "" }, mode: "onTouched" });
 
   void dirtyFields; // read while rendering, or react-hook-form does not keep track of which fields were edited
+
+  // What has been written survives a reload. It stays in this browser tab, and goes when the tab is closed or the
+  // request is sent.
+  useEffect(() => {
+    try {
+      const kept = draft.partial().safeParse(JSON.parse(sessionStorage.getItem(DRAFT) ?? "null"));
+      if (kept.success)
+        for (const [k, v] of Object.entries(kept.data) as [keyof Values, string][])
+          if (v && !getValues(k)) setValue(k, v, { shouldDirty: true });
+    } catch {} // storage switched off, or something else's value: start empty
+    const sub = watch((v) => {
+      try {
+        if (Object.values(v).some(Boolean)) sessionStorage.setItem(DRAFT, JSON.stringify(v));
+        else sessionStorage.removeItem(DRAFT);
+      } catch {}
+    });
+    return () => sub.unsubscribe();
+  }, [getValues, setValue, watch]);
+
+  useEffect(() => {
+    if (!sent) return;
+    thanks.current?.focus({ preventScroll: true });
+    thanks.current?.scrollIntoView({ block: "center" });
+  }, [sent]);
 
   // A ?service=<id>#quote link, or a choice in the live example, fills the form in.
   useEffect(() => {
@@ -87,7 +121,7 @@ export default function QuoteForm() {
     const service = serviceName(v.service);
     const subject = `Free quote request: ${service}`;
 
-    if (!company.web3formsKey && !company.formEndpoint) {
+    if (sendsByMailApp) {
       // No form service yet: open the visitor's mail app with the request written out.
       const body = [`Name: ${v.name}`, `Phone: ${v.phone}`, v.email && `Email: ${v.email}`, v.business && `Business: ${v.business}`, `Service: ${service}`, `\n${v.project}`].filter(Boolean).join("\n");
       window.location.href = `mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -102,10 +136,11 @@ export default function QuoteForm() {
       const payload = { ...v, email: v.email || undefined, business: v.business || undefined, service, subject, ...(company.web3formsKey ? { access_key: company.web3formsKey, from_name: "Falcro website" } : {}) };
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) });
       if (!res.ok) throw new Error(String(res.status));
+      const height = form.current?.offsetHeight ?? 0; // the card keeps its size, so the page does not jump
       reset();
       setChosen("");
       setMailed(false);
-      toast.success("Your quote request is in", { description: `We will reply by phone${v.email ? " or email" : ""}, usually within a working day.` });
+      setSent({ email: !!v.email, height });
     } catch {
       toast.error("The request did not send", {
         description: `Check your connection and try again, or call us on ${company.phone}.`,
@@ -115,8 +150,24 @@ export default function QuoteForm() {
     }
   };
 
+  if (sent)
+    return (
+      <div role="status" style={{ minHeight: sent.height }} className="relative z-10 grid content-center justify-items-center gap-4 text-center">
+        <span aria-hidden="true" className="grid size-16 place-items-center rounded-full bg-champagne text-ink">
+          <Check className="size-7" strokeWidth={2} />
+        </span>
+        <h3 ref={thanks} tabIndex={-1} className="text-[1.6rem] leading-tight text-ink outline-none">
+          Your quote request is in
+        </h3>
+        <p className="max-w-[36ch] text-ink-soft">We will reply by phone{sent.email ? " or email" : ""}, usually within a working day.</p>
+        <Button variant="secondary" onClick={() => setSent(null)} className="mt-2 cursor-pointer">
+          Send another request
+        </Button>
+      </div>
+    );
+
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="relative z-10 grid gap-5 sm:grid-cols-2">
+    <form ref={form} onSubmit={handleSubmit(onSubmit)} noValidate className="relative z-10 grid gap-5 sm:grid-cols-2">
       {/* on a phone the service field itself is further down, so say here what was chosen */}
       <AnimatePresence initial={false}>
         {chosen ? (
@@ -223,6 +274,7 @@ export default function QuoteForm() {
         />
         <Err id="f-brief-err" msg={errors.project?.message} />
       </div>
+      {sendsByMailApp ? <p className="text-[0.95rem] text-ink-soft sm:col-span-2">Your mail app opens with this written out. Press Send there to reach us.</p> : null}
       <div className="flex flex-col items-start gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
         <Button type="submit" size="lg" disabled={sending} className="w-full sm:w-auto">
           {sending ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}

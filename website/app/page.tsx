@@ -10,12 +10,14 @@ import { company, facts, hero, nav, nextSteps, projects, services, steps } from 
 import Nav, { Logo } from "@/components/nav";
 import Process from "@/components/process";
 import QuoteForm from "@/components/quote-form";
+import QuoteFrame from "@/components/quote-frame";
 import HeroStage from "@/components/hero-stage";
 import MobiusStage from "@/components/mobius-stage";
-import Magnet from "@/components/magnet";
+import Intro from "@/components/intro";
 import Services from "@/components/services";
 import Work from "@/components/work";
 import WhyFalcro from "@/components/why-falcro";
+import Facts from "@/components/facts";
 import Faq from "@/components/faq";
 import RibbonLine from "@/components/ribbon-line";
 import Spotlight from "@/components/spotlight";
@@ -46,16 +48,18 @@ export default function Home() {
 
   return (
     <>
+      <Intro />
       <MobiusStage />
       <Nav />
 
       <main id="main" className="relative z-[10]">
-        {/* HERO: uncut 3D Möbius sculpture sits on the persistent MobiusStage layer framing centred words */}
+        {/* HERO: the round ring of the MobiusStage layer stands around the centred words */}
         <HeroStage>
           <Container className="relative flex min-h-[min(calc(100svh-128px),660px)] flex-col items-center justify-end pt-[248px] pb-10 text-center sm:min-h-[min(calc(100svh-132px),700px)] sm:justify-center sm:pt-12 sm:pb-16 lg:min-h-[min(calc(100svh-136px),780px)] lg:pt-8 lg:pb-14">
             <div aria-hidden="true" className="hero-pool pointer-events-none absolute top-1/2 left-1/2 -z-10 hidden h-[60%] w-[min(86%,660px)] -translate-x-1/2 -translate-y-1/2 sm:block" />
             <h1
               id="hero-h"
+              data-hero-copy
               className="text-[clamp(2rem,min(4.6vw,6.2svh),3.75rem)] leading-[1.04] font-bold tracking-[-0.032em] text-ink"
               aria-label={hero.headline.join(" ")}
             >
@@ -71,18 +75,18 @@ export default function Home() {
                 </span>
               ))}
             </h1>
-            <p className="rise-in mt-5 max-w-[34rem] text-[1.02rem] leading-relaxed text-ink-soft sm:text-[1.14rem]" style={{ ["--d" as string]: "200ms" }}>
+            <div data-hero-copy>
+              <p className="rise-in mt-5 max-w-[34rem] text-[1.02rem] sm:max-lg:max-w-[25rem] leading-relaxed text-ink-soft sm:text-[1.14rem]" style={{ ["--d" as string]: "200ms" }}>
               {hero.text}
-            </p>
+              </p>
+            </div>
             <div className="rise-in mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center" style={{ ["--d" as string]: "260ms" }}>
-              <Magnet className="w-full sm:w-auto">
-                <Button asChild size="lg" className="w-full sm:w-auto">
-                  <a href="#quote">
-                    {QUOTE}
-                    <ArrowRight className="size-[18px] transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
-                  </a>
-                </Button>
-              </Magnet>
+              <Button asChild size="lg" className="w-full sm:w-auto">
+                <a href="#quote">
+                  {QUOTE}
+                  <ArrowRight className="size-[18px] transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
+                </a>
+              </Button>
               <Button asChild variant="secondary" size="lg" className="w-full sm:w-auto">
                 <a href={projects.length ? "#work" : "#try"}>
                   {projects.length ? "Explore our work" : "Explore a live example"}
@@ -95,17 +99,7 @@ export default function Home() {
 
         {/* FACTS: checkable statements, no counts */}
         <Container className="relative z-[10]">
-          <ul
-            aria-label="About Falcro Groups"
-            className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-line-strong py-4 text-center text-[0.95rem] leading-snug text-ink lg:flex lg:justify-center lg:gap-x-6 lg:py-5"
-          >
-            {facts.map((f, i) => (
-              <li key={f} className="flex items-center justify-center gap-6">
-                {i > 0 ? <span aria-hidden="true" className="hidden size-1.5 rounded-full bg-champagne lg:block" /> : null}
-                <span>{f}</span>
-              </li>
-            ))}
-          </ul>
+          <Facts facts={facts} />
         </Container>
 
         {/* OUR WORK: directly follows the hero so the Möbius morphs straight into the horizontal project showcase */}
@@ -174,6 +168,7 @@ export default function Home() {
                 <p className="mt-4 max-w-[38ch] text-[1.08rem] text-ink-soft">A few lines are enough. We will ask about the rest when we talk.</p>
               </div>
               <Spotlight id="quote-form" className="rounded-card border border-line bg-raised p-5 shadow-soft sm:p-10 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
+                <QuoteFrame />
                 <QuoteForm />
               </Spotlight>
               <div className="mt-4 lg:col-span-5 lg:mt-0">

@@ -11,9 +11,9 @@ export default function Faq() {
           key={f.q}
           name="faq"
           open={i === 0}
-          className="faq group border-t border-line-strong transition-colors duration-250 open:bg-raised/70"
+          className="faq group border-t border-line-strong transition open:bg-raised/70"
         >
-          <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-3 py-4 font-display text-[1.12rem] font-bold tracking-[-0.015em] text-ink transition-colors hover:text-champagne-ink sm:px-4 [&::-webkit-details-marker]:hidden">
+          <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 px-3 py-4 font-display text-[1.12rem] font-bold tracking-[-0.015em] text-ink transition hover:text-champagne-ink sm:px-4 [&::-webkit-details-marker]:hidden">
             <span>{f.q}</span>
             <span
               aria-hidden="true"

@@ -10,29 +10,38 @@ import {
   ELLIPSE_RY,
   HALF_THICKNESS,
   HALF_WIDTH,
+  HERO_DISTANCE,
+  HERO_TILT,
   mix,
   publishBeltPose,
   RAIL_HALF_THICKNESS,
   RAIL_HALF_WIDTH,
   smootherstep,
-  TAU,
   type MobiusPose,
 } from "@/lib/ribbon";
+import { GLIDE_END, GLIDE_START } from "@/lib/belt-steps";
+import { RING_AT, ringIntro } from "@/lib/intro";
 import HeroRibbon from "./hero-ribbon";
-
-const GLIDE_START = 0.1;
-const GLIDE_END = 0.9;
 
 /*
   Persistent full-viewport WebGL2 stage for the Möbius sculpture.
-  - Hero (scrollY = 0): wide, bold, uncut architectural oval filling the viewport between <Nav> and Facts strip.
+  - Hero (scrollY = 0): a round ring around the headline. Its crown goes up behind <Nav>, its lower part dissolves above
+    the Facts strip (the mask below); both edges open again as it lies down into the belt.
   - Morph (#top -> #work): pivots smoothly backward into a STATIONARY horizontal stadium Möbius conveyor belt.
   - Showcase (#work): the Möbius frame stays completely still (rotY = 0); only its brushed-bronze surface ribs,
     edge sheen, and project cards glide smoothly along loop parameter u inside the belt's broad flat width.
   - Exit: coils gently inward and dissolves into cream past #work, pausing rAF to save GPU.
 */
+// The hero ring against the height of the hero: its size, and how far its centre is below the header (in its own units).
+const HERO_SIZE = 0.7;
+const HERO_DROP = 0.84;
+
 export default function MobiusStage() {
+  const layerRef = useRef<HTMLDivElement>(null);
   const hazeRef = useRef<HTMLDivElement>(null);
+  const ribbonRef = useRef<HTMLDivElement>(null);
+  const topFadeRef = useRef<HTMLDivElement>(null);
+  const botFadeRef = useRef<HTMLDivElement>(null);
   const wakeRibbonRef = useRef<(() => void) | null>(null);
   const poseRef = useRef<MobiusPose>({
     morph: 0,
@@ -44,10 +53,10 @@ export default function MobiusStage() {
     ellipseRy: ELLIPSE_RY,
     halfWidth: HALF_WIDTH,
     halfThick: HALF_THICKNESS,
-    planeTilt: 0,
+    planeTilt: HERO_TILT,
     camTiltX: DEFAULT_VIEW.rotX,
     camTiltZ: 0,
-    cameraDistance: DEFAULT_VIEW.distance,
+    cameraDistance: HERO_DISTANCE,
     centerX: 720,
     centerY: 430,
     pxScale: 300,
@@ -62,8 +71,11 @@ export default function MobiusStage() {
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const target: MobiusPose = { ...poseRef.current };
+    const cur: MobiusPose = { ...poseRef.current }; // glides after the target; poseRef is what is drawn
     let raf = 0;
     let last = 0;
+
+    const fade = { from: 0, to: 0 };
 
     const measureTarget = () => {
       const vpW = window.innerWidth;
@@ -76,34 +88,22 @@ export default function MobiusStage() {
       const countAttr = workEl?.getAttribute("data-belt-count");
       const projectCount = Math.max(1, countAttr ? Number(countAttr) || 3 : 3);
 
-      // Safe hero box strictly between sticky navbar (72px) and facts divider so zero edge clips
       const heroRect = heroEl?.getBoundingClientRect();
       const navH = 72;
-      const padY = isDesktop ? 10 : 12;
-      const padX = isDesktop ? 22 : 16;
-      const visibleHeroH = heroRect
-        ? Math.min(heroRect.height, vpH - navH - (isDesktop ? 52 : 52))
-        : vpH - navH - 52;
-      const safeH = Math.max(220, visibleHeroH - padY * 2);
-      const safeW = Math.max(240, vpW - padX * 2);
+      const heroTop = heroRect?.top ?? navH;
+      const heroH = Math.max(220, Math.min(heroRect?.height ?? vpH, vpH - navH - 52));
 
-      // Desktop/tablet: monumental wide oval framing headline (a touch larger). Phone: clean uncut crown above headline.
-      const baseScaleY = (safeH * 0.5) / 1.11;
-      const desiredHalfW = isDesktop ? Math.min(safeW * 0.49, safeH * 1.02) : safeW * 0.46;
-      const heroRx = isPhone
-        ? 1.42
-        : isDesktop
-          ? Math.max(1.28, Math.min(2.16, desiredHalfW / Math.max(120, baseScaleY) - 0.15))
-          : 1.38;
-      const heroPxScale = isPhone
-        ? Math.min(96, (safeW * 0.45) / (heroRx + 0.18))
-        : Math.min(baseScaleY, (safeW * 0.5) / (heroRx + 0.17));
+      // px per ring unit: the ring is about 2.3 units wide and 1.9 high. On a phone it is an arch above the headline.
+      const heroPxScale = isPhone ? Math.min(vpW * 0.405, 176) : Math.min(Math.max(heroH * HERO_SIZE, 340), vpW * 0.415);
       const heroCx = vpW * 0.5;
-      const heroCy = isPhone
-        ? (heroRect ? heroRect.top : navH) + 126
-        : heroRect
-          ? heroRect.top + heroRect.height * 0.5
-          : navH + visibleHeroH * 0.5;
+      const heroCy = heroTop + heroPxScale * (isPhone ? 0.92 : HERO_DROP);
+      // where the ring starts to dissolve and where it is gone, on screen
+      fade.from = isPhone ? heroTop + 128 : heroCy + heroPxScale * 0.13;
+      fade.to = isPhone ? heroTop + 238 : heroCy + heroPxScale * 0.56;
+
+      // what of the ring can be seen: the bird of the opening flies around this
+      const seen = isPhone ? 238 : heroH;
+      ringIntro.hero = { x: heroCx, y: heroTop + seen * 0.5, a: heroPxScale * 1.14, b: seen * 0.44 };
 
       // Generous project cards nestled comfortably inside the wide golden conveyor belt
       const cardWidthPx = Math.round(Math.max(310, Math.min(548, vpW * 0.375)));
@@ -114,7 +114,40 @@ export default function MobiusStage() {
       target.cardWidthPx = cardWidthPx;
       target.cardHeightPx = cardHeightPx;
 
-      // On reduced-motion OR mobile (< 768px), keep the hero Mobius crisp in the hero and exit cleanly before #work
+      // Phones: as the hero leaves, the ring lies down and widens into a band behind the row of cards, and from there it
+      // travels with the page. Nothing is held.
+      const row = !reduce && !isDesktop ? workEl?.querySelector("[data-belt-row]")?.getBoundingClientRect() : null;
+      if (row && heroRect) {
+        const k = smootherstep(vpH * 0.94, vpH * 0.4, row.top);
+        const tilt = 0.08;
+        const rz = 0.5;
+        const front = rz * (1 - CONVEYOR_FLAT_K) * Math.cos(tilt);
+        const persp = DEFAULT_VIEW.distance / (DEFAULT_VIEW.distance - front);
+        const halfW = 0.84;
+        const scale = (row.height + 56) / (2 * halfW * persp);
+        const drop = rz * (1 - CONVEYOR_FLAT_K) * Math.sin(tilt) * scale * persp;
+        target.morph = k;
+        target.exit = 0;
+        target.beltPos = 0;
+        target.beltOffset = 0;
+        target.rotY = mix(DEFAULT_VIEW.rotY, 0, k);
+        target.ellipseRx = mix(ELLIPSE_RX, 2.2, k);
+        target.ellipseRy = mix(ELLIPSE_RY, rz, k);
+        target.halfWidth = mix(HALF_WIDTH, halfW, k);
+        target.halfThick = mix(HALF_THICKNESS, RAIL_HALF_THICKNESS, k);
+        target.planeTilt = mix(HERO_TILT, -Math.PI * 0.5, k);
+        target.camTiltX = mix(DEFAULT_VIEW.rotX, tilt, k);
+        target.camTiltZ = Math.sin(k * Math.PI) * 0.05;
+        target.cameraDistance = mix(HERO_DISTANCE, DEFAULT_VIEW.distance, k);
+        target.centerX = heroCx;
+        target.centerY = mix(heroCy, row.top + row.height * 0.5 - drop, k);
+        target.pxScale = mix(heroPxScale, scale, k);
+        target.filamentS = 0;
+        target.active = row.bottom > -80;
+        return;
+      }
+
+      // Reduced motion: the ring stays as it is in the hero and is gone before #work.
       if (reduce || !isDesktop || !workEl) {
         const heroExit = heroRect ? smootherstep(vpH * 0.55, vpH * 0.08, heroRect.bottom) : 0;
         target.morph = 0;
@@ -122,14 +155,14 @@ export default function MobiusStage() {
         target.beltPos = 0;
         target.beltOffset = 0;
         target.rotY = DEFAULT_VIEW.rotY;
-        target.ellipseRx = heroRx;
+        target.ellipseRx = ELLIPSE_RX;
         target.ellipseRy = ELLIPSE_RY;
         target.halfWidth = HALF_WIDTH;
         target.halfThick = HALF_THICKNESS;
-        target.planeTilt = 0;
+        target.planeTilt = HERO_TILT;
         target.camTiltX = DEFAULT_VIEW.rotX;
         target.camTiltZ = 0;
-        target.cameraDistance = DEFAULT_VIEW.distance;
+        target.cameraDistance = HERO_DISTANCE;
         target.centerX = heroCx;
         target.centerY = heroCy;
         target.pxScale = heroPxScale;
@@ -149,11 +182,10 @@ export default function MobiusStage() {
       const trackSpan = Math.max(1, workH - vpH);
       const trackProgress = clamp01(-workTop / trackSpan);
 
-      // Gentle magnetic detent easing: glides silky-smooth continuously while softly settling on each card
+      // lib/belt-steps.ts moves the page from one project's resting place to the next; the belt follows it
       const maxIdx = Math.max(0, projectCount - 1);
       const beltProgress = clamp01((trackProgress - GLIDE_START) / (GLIDE_END - GLIDE_START));
-      const rawPos = beltProgress * maxIdx;
-      const beltPos = maxIdx > 0 ? Math.max(0, Math.min(maxIdx, rawPos - 0.085 * Math.sin(rawPos * TAU))) : 0;
+      const beltPos = beltProgress * maxIdx;
 
       // Clean decisive exit right as #work unpins so #try slides in spotless
       const exitRaw = smootherstep(vpH * 0.98, vpH * 0.58, workBottom);
@@ -185,14 +217,14 @@ export default function MobiusStage() {
       target.beltPos = beltPos;
       target.beltOffset = beltOffset;
       target.rotY = mix(DEFAULT_VIEW.rotY, 0, morphRaw);
-      target.ellipseRx = mix(heroRx, beltRx, morphRaw);
+      target.ellipseRx = mix(ELLIPSE_RX, beltRx, morphRaw);
       target.ellipseRy = mix(ELLIPSE_RY, beltRz, morphRaw);
       target.halfWidth = mix(HALF_WIDTH, Math.min(RAIL_HALF_WIDTH + 0.24, beltHalfWidth), morphRaw);
       target.halfThick = mix(HALF_THICKNESS, beltHalfThick, morphRaw);
-      target.planeTilt = (-Math.PI * 0.5) * morphRaw;
+      target.planeTilt = mix(HERO_TILT, -Math.PI * 0.5, morphRaw);
       target.camTiltX = mix(DEFAULT_VIEW.rotX, camTiltXConveyor, morphRaw);
       target.camTiltZ = Math.sin(morphRaw * Math.PI) * 0.04;
-      target.cameraDistance = DEFAULT_VIEW.distance;
+      target.cameraDistance = mix(HERO_DISTANCE, DEFAULT_VIEW.distance, morphRaw);
       target.centerX = heroCx;
       target.centerY = mix(heroCy, workCenterY, morphRaw) + exitRaw * 24;
       target.pxScale = mix(heroPxScale, beltPxScale, morphRaw);
@@ -200,12 +232,62 @@ export default function MobiusStage() {
       target.active = exitRaw < 0.996;
     };
 
+    // What to draw: the gliding pose, or during the opening a pose on its way from the logo's small round ring.
+    const show = () => {
+      const p = poseRef.current;
+      Object.assign(p, cur);
+      const { k, alpha, logo } = ringIntro;
+      if (layerRef.current) layerRef.current.style.opacity = String(alpha);
+      if (k >= 1 || !logo) return;
+      const ringR = ((RING_AT.outer + RING_AT.inner) / 2) * logo.scale;
+      p.ellipseRx = mix(ELLIPSE_RY, cur.ellipseRx, k);
+      p.ellipseRy = mix(ELLIPSE_RY, cur.ellipseRy, k);
+      p.pxScale = mix(ringR / ELLIPSE_RY, cur.pxScale, k);
+      p.centerX = mix(logo.x, cur.centerX, k);
+      p.centerY = mix(logo.y, cur.centerY, k);
+      p.rotY = mix(0, cur.rotY, k) + Math.sin(k * Math.PI) * 0.36;
+      p.planeTilt = mix(0, cur.planeTilt, k);
+      p.camTiltX = mix(0, cur.camTiltX, k);
+      p.camTiltZ = cur.camTiltZ - Math.sin(k * Math.PI) * 0.12;
+    };
+
+    // Lightweight GPU-composited cream scrims replace expensive per-frame CSS mask-image re-rasterization
+    let lastSpan = -1;
+    const applyMask = () => {
+      const open = Math.max(smootherstep(0, 0.45, cur.morph), 1 - ringIntro.k);
+      const scrimOpacity = (1 - open).toFixed(3);
+      if (topFadeRef.current) {
+        topFadeRef.current.style.opacity = scrimOpacity;
+      }
+      const bot = botFadeRef.current;
+      if (bot) {
+        const span = Math.max(24, fade.to - fade.from);
+        if (Math.abs(span - lastSpan) > 0.5) {
+          lastSpan = span;
+          bot.style.background = `linear-gradient(to bottom, rgb(247 241 230 / 0) 0px, #f7f1e6 ${span.toFixed(1)}px, #f7f1e6 100%)`;
+        }
+        bot.style.transform = `translate3d(0, ${Math.max(0, fade.from).toFixed(1)}px, 0)`;
+        bot.style.opacity = scrimOpacity;
+      }
+    };
+
     const applyHaze = () => {
+      show();
+      applyMask();
       if (!hazeRef.current) return;
       const p = poseRef.current;
-      const opacity = clamp01((1 - p.morph * 0.78) * (1 - p.exit));
+      const opacity = clamp01((1 - p.morph * 0.78) * (1 - p.exit)) * ringIntro.k;
       hazeRef.current.style.opacity = opacity.toFixed(3);
       hazeRef.current.style.transform = `translate3d(0, ${(p.centerY - window.innerHeight * 0.5).toFixed(1)}px, 0)`;
+    };
+
+    // Layout-free sync for GSAP intro updates (zero getBoundingClientRect() during cover -> hero zoom)
+    const syncIntro = () => {
+      applyHaze();
+      publishBeltPose(poseRef.current);
+      if (ringIntro.alpha > 0.002) {
+        wakeRibbonRef.current?.();
+      }
     };
 
     const step = (now: number) => {
@@ -213,7 +295,6 @@ export default function MobiusStage() {
       last = now;
       // Silky unhurried continuous glide harmonizing cleanly with Lenis lerp 0.085
       const k = reduce ? 1 : 1 - Math.exp(-(dt * 0.001) * 14.0);
-      const cur = poseRef.current;
 
       cur.morph += (target.morph - cur.morph) * k;
       cur.exit += (target.exit - cur.exit) * k;
@@ -229,7 +310,8 @@ export default function MobiusStage() {
       cur.camTiltZ += (target.camTiltZ - cur.camTiltZ) * k;
       cur.cameraDistance += (target.cameraDistance - cur.cameraDistance) * k;
       cur.centerX += (target.centerX - cur.centerX) * k;
-      cur.centerY += (target.centerY - cur.centerY) * k;
+      // a band under cards that the finger moves must not trail behind them
+      cur.centerY += (target.centerY - cur.centerY) * (target.isDesktop ? k : mix(k, 1, target.morph));
       cur.pxScale += (target.pxScale - cur.pxScale) * k;
       cur.filamentS += (target.filamentS - cur.filamentS) * k;
       cur.cardWidthPx = target.cardWidthPx;
@@ -249,7 +331,7 @@ export default function MobiusStage() {
 
       cur.active = target.active || cur.exit < 0.992;
       applyHaze();
-      publishBeltPose(cur);
+      publishBeltPose(poseRef.current);
 
       if (cur.active) {
         wakeRibbonRef.current?.();
@@ -258,7 +340,7 @@ export default function MobiusStage() {
       if (settled) {
         Object.assign(cur, target);
         applyHaze();
-        publishBeltPose(cur);
+        publishBeltPose(poseRef.current);
         raf = 0;
         last = 0;
         return;
@@ -270,13 +352,14 @@ export default function MobiusStage() {
     const kick = () => {
       measureTarget();
       if (reduce) {
-        Object.assign(poseRef.current, target);
+        Object.assign(cur, target);
         applyHaze();
         publishBeltPose(poseRef.current);
         wakeRibbonRef.current?.();
         return;
       }
       if (target.active) {
+        cur.active = true;
         poseRef.current.active = true;
         wakeRibbonRef.current?.();
       }
@@ -284,7 +367,9 @@ export default function MobiusStage() {
     };
 
     measureTarget();
-    Object.assign(poseRef.current, target);
+    Object.assign(cur, target);
+    ringIntro.redraw = kick;
+    ringIntro.sync = syncIntro;
     applyHaze();
     publishBeltPose(poseRef.current);
     wakeRibbonRef.current?.();
@@ -296,6 +381,8 @@ export default function MobiusStage() {
 
     return () => {
       cancelAnimationFrame(raf);
+      ringIntro.redraw = null;
+      ringIntro.sync = null;
       ro.disconnect();
       window.removeEventListener("scroll", kick);
       window.removeEventListener("resize", kick);
@@ -303,12 +390,23 @@ export default function MobiusStage() {
   }, []);
 
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
+    <div ref={layerRef} aria-hidden="true" data-ring-layer className="pointer-events-none fixed inset-0 z-[1] overflow-hidden">
       <div
         ref={hazeRef}
         className="hero-haze pointer-events-none absolute inset-0 will-change-transform"
       />
-      <HeroRibbon poseRef={poseRef} wakeRef={wakeRibbonRef} className="relative z-10 h-full w-full" />
+      <div ref={ribbonRef} className="relative z-10 h-full w-full">
+        <HeroRibbon poseRef={poseRef} wakeRef={wakeRibbonRef} className="h-full w-full" />
+      </div>
+      <div
+        ref={topFadeRef}
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[86px] opacity-0 will-change-[opacity]"
+        style={{ background: "linear-gradient(to bottom, #f7f1e6 68px, rgb(247 241 230 / 0) 86px)" }}
+      />
+      <div
+        ref={botFadeRef}
+        className="pointer-events-none fixed inset-x-0 top-0 bottom-0 z-20 opacity-0 will-change-[transform,opacity]"
+      />
     </div>
   );
 }

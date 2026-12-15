@@ -1,12 +1,34 @@
 "use client";
 
 import { useEffect } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { scrollToId, setLenis } from "@/lib/scroll";
+
+gsap.registerPlugin(ScrollTrigger);
 
 // Lenis on the whole page, for mouse and trackpad only: off for reduced motion and on touch screens,
 // where the phone's own scroll is already the right feel.
 export default function SmoothScroll() {
+  // GSAP's scroll scenes measure the page once. Opening a service or the live example moves everything below it, so
+  // measure again whenever the page has changed its height.
+  useEffect(() => {
+    let timer = 0;
+    let height = document.body.offsetHeight;
+    const ro = new ResizeObserver(() => {
+      if (document.body.offsetHeight === height) return;
+      height = document.body.offsetHeight;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => ScrollTrigger.refresh(), 180);
+    });
+    ro.observe(document.body);
+    return () => {
+      window.clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const coarse = window.matchMedia("(pointer: coarse)").matches;
@@ -14,6 +36,7 @@ export default function SmoothScroll() {
 
     const lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9 });
     setLenis(lenis);
+    lenis.on("scroll", ScrollTrigger.update);
     let raf = 0;
     const loop = (t: number) => {
       lenis.raf(t);
