@@ -53,7 +53,7 @@ export default function Home() {
       <Nav />
 
       <main id="main" className="relative z-[10]">
-        {/* HERO: uncut 3D Möbius sculpture sits on the persistent MobiusStage layer framing centred words */}
+        {/* HERO: the round ring of the MobiusStage layer stands around the centred words */}
         <HeroStage>
           <Container className="relative flex min-h-[min(calc(100svh-128px),660px)] flex-col items-center justify-end pt-[248px] pb-10 text-center sm:min-h-[min(calc(100svh-132px),700px)] sm:justify-center sm:pt-12 sm:pb-16 lg:min-h-[min(calc(100svh-136px),780px)] lg:pt-8 lg:pb-14">
             <div aria-hidden="true" className="hero-pool pointer-events-none absolute top-1/2 left-1/2 -z-10 hidden h-[60%] w-[min(86%,660px)] -translate-x-1/2 -translate-y-1/2 sm:block" />
@@ -76,7 +76,7 @@ export default function Home() {
               ))}
             </h1>
             <div data-hero-copy>
-              <p className="rise-in mt-5 max-w-[34rem] text-[1.02rem] leading-relaxed text-ink-soft sm:text-[1.14rem]" style={{ ["--d" as string]: "200ms" }}>
+              <p className="rise-in mt-5 max-w-[34rem] text-[1.02rem] sm:max-lg:max-w-[25rem] leading-relaxed text-ink-soft sm:text-[1.14rem]" style={{ ["--d" as string]: "200ms" }}>
               {hero.text}
               </p>
             </div>

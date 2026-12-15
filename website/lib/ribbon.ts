@@ -11,15 +11,18 @@ export type MobiusFrame = { u: number; p: V3; tan: V3; w: V3; n: V3 };
 export const TAU = Math.PI * 2;
 export const FOUR_PI = Math.PI * 4;
 
-export const DEFAULT_VIEW: View = { rotX: 0.24, rotY: -0.14, rotZ: 0, distance: 5.5 };
-// Wide architectural hero oval proportions (MobiusStage scales rx dynamically for widescreens).
-export const ELLIPSE_RX = 1.68;
-export const ELLIPSE_RY = 0.96;
-export const DEFAULT_TWIST_CENTER = -0.03 * Math.PI;
-export const DEFAULT_TWIST_OFFSET = 0.22 * Math.PI;
+export const DEFAULT_VIEW: View = { rotX: 0, rotY: -0.22, rotZ: 0, distance: 5.5 };
+// The hero ring: a round loop leaning back, seen from a little closer than the belt. The three twists fall at the top
+// right, the left and the bottom.
+export const HERO_TILT = -0.44;
+export const HERO_DISTANCE = 5;
+export const ELLIPSE_RX = 1;
+export const ELLIPSE_RY = 1;
+export const DEFAULT_TWIST_CENTER = 0.03 * Math.PI;
+export const DEFAULT_TWIST_OFFSET = -0.22 * Math.PI;
 export const TWIST_SHAPE_AMP = 0.16;
-export const HALF_WIDTH = 0.158;
-export const HALF_THICKNESS = 0.025;
+export const HALF_WIDTH = 0.165;
+export const HALF_THICKNESS = 0.026;
 // Wide exhibition conveyor-belt proportions (computed dynamically in MobiusStage to cradle card height with gold lips).
 export const RAIL_HALF_WIDTH = 0.68;
 export const RAIL_HALF_THICKNESS = 0.042;
@@ -28,7 +31,7 @@ export const CONVEYOR_FLAT_K = 0.111;
 export const CONVEYOR_SPACING_RAD = 1.02;
 export const CROWN_OFFSET = 1.18;
 export const EDGE_THICKNESS = 0.62;
-export const Z_WAVE = 0.1;
+export const Z_WAVE = -0.11;
 export const FILAMENT_V = 0.8;
 export const ACCENT_COUNT = 5;
 export const CREAM_RGB: [number, number, number] = [247, 241, 230];

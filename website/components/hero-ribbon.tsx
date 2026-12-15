@@ -22,6 +22,8 @@ import {
   frame,
   HALF_THICKNESS,
   HALF_WIDTH,
+  HERO_DISTANCE,
+  HERO_TILT,
   mixRgb,
   mul,
   norm,
@@ -133,6 +135,8 @@ void main() {
   vec3 bloomCol = vec3(0.76, 0.54, 0.24);
 
   float exitFade = 1.0 - smoothstep(0.05, 0.95, uExit);
+  // The hero ring is cut at the header (72 px): its shadow is gone by then, or it would draw a line there
+  exitFade *= mix(smoothstep(72.0, 210.0, px.y), 1.0, uMorph);
   float aShadow = mix(ringShadow * 0.072 + recessedDrop * 0.03, beltShadow * 0.072, uMorph) * uAlpha * exitFade;
   float aBloom = mix(warmPool * 0.038, beltBloom * 0.05, uMorph) * uAlpha * exitFade;
   vec3 col = shadowCol * aShadow + bloomCol * aBloom;
@@ -661,7 +665,7 @@ export default function HeroRibbon({
       if (poseRef) return poseRef.current;
       const safeH = Math.max(240, h - 136);
       const safeW = Math.max(240, w - 32);
-      const pxScale = Math.min((safeH * 0.5) / 1.13, (safeW * 0.5) / 1.85);
+      const pxScale = Math.min((safeH * 0.5) / 1.13, (safeW * 0.5) / 1.2);
       return {
         morph: 0,
         exit: 0,
@@ -672,10 +676,10 @@ export default function HeroRibbon({
         ellipseRy: ELLIPSE_RY,
         halfWidth: HALF_WIDTH,
         halfThick: HALF_THICKNESS,
-        planeTilt: 0,
+        planeTilt: HERO_TILT,
         camTiltX: DEFAULT_VIEW.rotX,
         camTiltZ: 0,
-        cameraDistance: DEFAULT_VIEW.distance,
+        cameraDistance: HERO_DISTANCE,
         centerX: w * 0.5,
         centerY: h * 0.5,
         pxScale,
@@ -805,7 +809,7 @@ export default function HeroRibbon({
       const nx = lx / currentScale;
       const ny = ly / currentScale;
       const pose = getPose();
-      const unskewY = ny / Math.max(0.45, Math.cos(currentView.rotX));
+      const unskewY = ny / Math.max(0.45, Math.cos(currentView.rotX + pose.planeTilt * (1 - pose.morph)));
       const ex = nx / Math.max(0.5, pose.ellipseRx);
       const ey = unskewY / Math.max(0.5, pose.ellipseRy);
       const rawAngle = Math.atan2(ey, ex);
@@ -1347,7 +1351,7 @@ export default function HeroRibbon({
       const rect = canvas.getBoundingClientRect();
       const nx = (e.clientX - rect.left - currentCx) / currentScale;
       const ny = (e.clientY - rect.top - currentCy) / currentScale;
-      const unskewY = ny / Math.max(0.45, Math.cos(currentView.rotX));
+      const unskewY = ny / Math.max(0.45, Math.cos(currentView.rotX + pose.planeTilt * (1 - pose.morph)));
       const rawAngle = Math.atan2(unskewY / Math.max(0.5, pose.ellipseRy), nx / Math.max(0.5, pose.ellipseRx));
       const uClick = ((rawAngle - (currentView.rotZ ?? 0)) % TAU + TAU) % TAU;
 

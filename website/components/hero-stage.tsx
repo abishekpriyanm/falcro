@@ -8,8 +8,7 @@ import { useGSAP } from "@gsap/react";
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 /*
-  Hero section wrapper: transparent, unclipped stage so the persistent MobiusStage canvas beneath it
-  frames the headline cleanly with zero top/side cropping or bottom fade.
+  Hero section wrapper. The ring around the headline is drawn by MobiusStage, on a layer beneath this one.
   On a phone the ring starts above the words and ends below them, so on its way it passes behind them: by then the
   headline and text have faded. The buttons have their own ground and stay.
 */

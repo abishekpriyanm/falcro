@@ -10,6 +10,8 @@ import {
   ELLIPSE_RY,
   HALF_THICKNESS,
   HALF_WIDTH,
+  HERO_DISTANCE,
+  HERO_TILT,
   mix,
   publishBeltPose,
   RAIL_HALF_THICKNESS,
@@ -23,15 +25,21 @@ import HeroRibbon from "./hero-ribbon";
 
 /*
   Persistent full-viewport WebGL2 stage for the Möbius sculpture.
-  - Hero (scrollY = 0): wide, bold, uncut architectural oval filling the viewport between <Nav> and Facts strip.
+  - Hero (scrollY = 0): a round ring around the headline. Its crown goes up behind <Nav>, its lower part dissolves above
+    the Facts strip (the mask below); both edges open again as it lies down into the belt.
   - Morph (#top -> #work): pivots smoothly backward into a STATIONARY horizontal stadium Möbius conveyor belt.
   - Showcase (#work): the Möbius frame stays completely still (rotY = 0); only its brushed-bronze surface ribs,
     edge sheen, and project cards glide smoothly along loop parameter u inside the belt's broad flat width.
   - Exit: coils gently inward and dissolves into cream past #work, pausing rAF to save GPU.
 */
+// The hero ring against the height of the hero: its size, and how far its centre is below the header (in its own units).
+const HERO_SIZE = 0.7;
+const HERO_DROP = 0.84;
+
 export default function MobiusStage() {
   const layerRef = useRef<HTMLDivElement>(null);
   const hazeRef = useRef<HTMLDivElement>(null);
+  const ribbonRef = useRef<HTMLDivElement>(null);
   const wakeRibbonRef = useRef<(() => void) | null>(null);
   const poseRef = useRef<MobiusPose>({
     morph: 0,
@@ -43,10 +51,10 @@ export default function MobiusStage() {
     ellipseRy: ELLIPSE_RY,
     halfWidth: HALF_WIDTH,
     halfThick: HALF_THICKNESS,
-    planeTilt: 0,
+    planeTilt: HERO_TILT,
     camTiltX: DEFAULT_VIEW.rotX,
     camTiltZ: 0,
-    cameraDistance: DEFAULT_VIEW.distance,
+    cameraDistance: HERO_DISTANCE,
     centerX: 720,
     centerY: 430,
     pxScale: 300,
@@ -65,6 +73,8 @@ export default function MobiusStage() {
     let raf = 0;
     let last = 0;
 
+    const fade = { from: 0, to: 0 };
+
     const measureTarget = () => {
       const vpW = window.innerWidth;
       const vpH = window.innerHeight;
@@ -76,36 +86,22 @@ export default function MobiusStage() {
       const countAttr = workEl?.getAttribute("data-belt-count");
       const projectCount = Math.max(1, countAttr ? Number(countAttr) || 3 : 3);
 
-      // Safe hero box strictly between sticky navbar (72px) and facts divider so zero edge clips
       const heroRect = heroEl?.getBoundingClientRect();
       const navH = 72;
-      const padY = isDesktop ? 10 : 12;
-      const padX = isDesktop ? 22 : 16;
-      const visibleHeroH = heroRect
-        ? Math.min(heroRect.height, vpH - navH - (isDesktop ? 52 : 52))
-        : vpH - navH - 52;
-      const safeH = Math.max(220, visibleHeroH - padY * 2);
-      const safeW = Math.max(240, vpW - padX * 2);
+      const heroTop = heroRect?.top ?? navH;
+      const heroH = Math.max(220, Math.min(heroRect?.height ?? vpH, vpH - navH - 52));
 
-      // Desktop/tablet: monumental wide oval framing headline (a touch larger). Phone: clean uncut crown above headline.
-      const baseScaleY = (safeH * 0.5) / 1.11;
-      const desiredHalfW = isDesktop ? Math.min(safeW * 0.49, safeH * 1.02) : safeW * 0.46;
-      const heroRx = isPhone
-        ? 1.42
-        : isDesktop
-          ? Math.max(1.28, Math.min(2.16, desiredHalfW / Math.max(120, baseScaleY) - 0.15))
-          : 1.38;
-      const heroPxScale = isPhone
-        ? Math.min(96, (safeW * 0.45) / (heroRx + 0.18))
-        : Math.min(baseScaleY, (safeW * 0.5) / (heroRx + 0.17));
+      // px per ring unit: the ring is about 2.3 units wide and 1.9 high. On a phone it is an arch above the headline.
+      const heroPxScale = isPhone ? Math.min(vpW * 0.405, 176) : Math.min(Math.max(heroH * HERO_SIZE, 340), vpW * 0.415);
       const heroCx = vpW * 0.5;
-      const heroCy = isPhone
-        ? (heroRect ? heroRect.top : navH) + 126
-        : heroRect
-          ? heroRect.top + heroRect.height * 0.5
-          : navH + visibleHeroH * 0.5;
+      const heroCy = heroTop + heroPxScale * (isPhone ? 0.92 : HERO_DROP);
+      // where the ring starts to dissolve and where it is gone, on screen
+      fade.from = isPhone ? heroTop + 128 : heroCy + heroPxScale * 0.13;
+      fade.to = isPhone ? heroTop + 238 : heroCy + heroPxScale * 0.56;
 
-      ringIntro.hero = { x: heroCx, y: heroCy, a: (heroRx + 0.17) * heroPxScale, b: 1.11 * heroPxScale };
+      // what of the ring can be seen: the bird of the opening flies around this
+      const seen = isPhone ? 238 : heroH;
+      ringIntro.hero = { x: heroCx, y: heroTop + seen * 0.5, a: heroPxScale * 1.14, b: seen * 0.44 };
 
       // Generous project cards nestled comfortably inside the wide golden conveyor belt
       const cardWidthPx = Math.round(Math.max(310, Math.min(548, vpW * 0.375)));
@@ -133,14 +129,14 @@ export default function MobiusStage() {
         target.beltPos = 0;
         target.beltOffset = 0;
         target.rotY = mix(DEFAULT_VIEW.rotY, 0, k);
-        target.ellipseRx = mix(heroRx, 2.2, k);
+        target.ellipseRx = mix(ELLIPSE_RX, 2.2, k);
         target.ellipseRy = mix(ELLIPSE_RY, rz, k);
         target.halfWidth = mix(HALF_WIDTH, halfW, k);
         target.halfThick = mix(HALF_THICKNESS, RAIL_HALF_THICKNESS, k);
-        target.planeTilt = -Math.PI * 0.5 * k;
+        target.planeTilt = mix(HERO_TILT, -Math.PI * 0.5, k);
         target.camTiltX = mix(DEFAULT_VIEW.rotX, tilt, k);
         target.camTiltZ = Math.sin(k * Math.PI) * 0.05;
-        target.cameraDistance = DEFAULT_VIEW.distance;
+        target.cameraDistance = mix(HERO_DISTANCE, DEFAULT_VIEW.distance, k);
         target.centerX = heroCx;
         target.centerY = mix(heroCy, row.top + row.height * 0.5 - drop, k);
         target.pxScale = mix(heroPxScale, scale, k);
@@ -157,14 +153,14 @@ export default function MobiusStage() {
         target.beltPos = 0;
         target.beltOffset = 0;
         target.rotY = DEFAULT_VIEW.rotY;
-        target.ellipseRx = heroRx;
+        target.ellipseRx = ELLIPSE_RX;
         target.ellipseRy = ELLIPSE_RY;
         target.halfWidth = HALF_WIDTH;
         target.halfThick = HALF_THICKNESS;
-        target.planeTilt = 0;
+        target.planeTilt = HERO_TILT;
         target.camTiltX = DEFAULT_VIEW.rotX;
         target.camTiltZ = 0;
-        target.cameraDistance = DEFAULT_VIEW.distance;
+        target.cameraDistance = HERO_DISTANCE;
         target.centerX = heroCx;
         target.centerY = heroCy;
         target.pxScale = heroPxScale;
@@ -219,14 +215,14 @@ export default function MobiusStage() {
       target.beltPos = beltPos;
       target.beltOffset = beltOffset;
       target.rotY = mix(DEFAULT_VIEW.rotY, 0, morphRaw);
-      target.ellipseRx = mix(heroRx, beltRx, morphRaw);
+      target.ellipseRx = mix(ELLIPSE_RX, beltRx, morphRaw);
       target.ellipseRy = mix(ELLIPSE_RY, beltRz, morphRaw);
       target.halfWidth = mix(HALF_WIDTH, Math.min(RAIL_HALF_WIDTH + 0.24, beltHalfWidth), morphRaw);
       target.halfThick = mix(HALF_THICKNESS, beltHalfThick, morphRaw);
-      target.planeTilt = (-Math.PI * 0.5) * morphRaw;
+      target.planeTilt = mix(HERO_TILT, -Math.PI * 0.5, morphRaw);
       target.camTiltX = mix(DEFAULT_VIEW.rotX, camTiltXConveyor, morphRaw);
       target.camTiltZ = Math.sin(morphRaw * Math.PI) * 0.04;
-      target.cameraDistance = DEFAULT_VIEW.distance;
+      target.cameraDistance = mix(HERO_DISTANCE, DEFAULT_VIEW.distance, morphRaw);
       target.centerX = heroCx;
       target.centerY = mix(heroCy, workCenterY, morphRaw) + exitRaw * 24;
       target.pxScale = mix(heroPxScale, beltPxScale, morphRaw);
@@ -248,12 +244,30 @@ export default function MobiusStage() {
       p.centerX = mix(logo.x, cur.centerX, k);
       p.centerY = mix(logo.y, cur.centerY, k);
       p.rotY = mix(0, cur.rotY, k) + Math.sin(k * Math.PI) * 0.5;
+      p.planeTilt = mix(0, cur.planeTilt, k);
       p.camTiltX = mix(0, cur.camTiltX, k);
       p.camTiltZ = cur.camTiltZ - Math.sin(k * Math.PI) * 0.16;
     };
 
+    // The crown ends at the header and the lower part dissolves. `open` takes both edges away.
+    let masked = "";
+    const applyMask = () => {
+      const el = ribbonRef.current;
+      if (!el) return;
+      const open = Math.max(smootherstep(0, 0.45, cur.morph), 1 - ringIntro.k);
+      const rest = open.toFixed(3);
+      const next =
+        open > 0.995
+          ? "none"
+          : `linear-gradient(to bottom, rgb(0 0 0 / ${rest}) 71px, #000 79px, #000 ${fade.from.toFixed(1)}px, rgb(0 0 0 / ${rest}) ${fade.to.toFixed(1)}px)`;
+      if (next === masked) return;
+      masked = next;
+      el.style.maskImage = next;
+    };
+
     const applyHaze = () => {
       show();
+      applyMask();
       if (!hazeRef.current) return;
       const p = poseRef.current;
       const opacity = clamp01((1 - p.morph * 0.78) * (1 - p.exit)) * ringIntro.k;
@@ -364,7 +378,9 @@ export default function MobiusStage() {
         ref={hazeRef}
         className="hero-haze pointer-events-none absolute inset-0 will-change-transform"
       />
-      <HeroRibbon poseRef={poseRef} wakeRef={wakeRibbonRef} className="relative z-10 h-full w-full" />
+      <div ref={ribbonRef} className="relative z-10 h-full w-full">
+        <HeroRibbon poseRef={poseRef} wakeRef={wakeRibbonRef} className="h-full w-full" />
+      </div>
     </div>
   );
 }
