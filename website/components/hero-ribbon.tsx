@@ -43,6 +43,7 @@ import {
   type V3,
   type View,
 } from "@/lib/ribbon";
+import { ringIntro } from "@/lib/intro";
 import { cn } from "@/lib/utils";
 
 /*
@@ -830,7 +831,7 @@ export default function HeroRibbon({
       const pose = getPose();
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-      if (w <= 0 || h <= 0 || pScale <= 0.01 || pose.exit >= 0.998) return;
+      if (w <= 0 || h <= 0 || pScale <= 0.01 || pose.exit >= 0.998 || ringIntro.alpha <= 0.002) return;
 
       const m = Math.max(0, Math.min(1, pose.morph));
       const exitAmt = Math.max(0, Math.min(1, pose.exit));
@@ -1200,12 +1201,14 @@ export default function HeroRibbon({
       const dt = last ? Math.min(64, gap) : 16;
       last = t;
       clock += dt;
-      // A run of slow frames: draw fewer pixels, in two steps. A single long gap (a tab change) does not count.
-      slow = gap > 26 && gap < 250 ? slow + 1 : Math.max(0, slow - 0.5);
-      if (slow > 14 && detail > 0.8) {
-        detail = detail > 1 ? 1 : 0.75;
-        slow = 0;
-        size();
+      // Avoid dropping DPR mid-intro zoom so the ring never flashes resolution during the opening transition
+      if (ringIntro.k >= 0.999) {
+        slow = gap > 26 && gap < 250 ? slow + 1 : Math.max(0, slow - 0.5);
+        if (slow > 14 && detail > 0.8) {
+          detail = detail > 1 ? 1 : 0.75;
+          slow = 0;
+          size();
+        }
       }
 
       // Frame-rate independent exponential spring damping for silky gyroscopic smoothness

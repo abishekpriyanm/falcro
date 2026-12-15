@@ -40,6 +40,8 @@ export default function MobiusStage() {
   const layerRef = useRef<HTMLDivElement>(null);
   const hazeRef = useRef<HTMLDivElement>(null);
   const ribbonRef = useRef<HTMLDivElement>(null);
+  const topFadeRef = useRef<HTMLDivElement>(null);
+  const botFadeRef = useRef<HTMLDivElement>(null);
   const wakeRibbonRef = useRef<(() => void) | null>(null);
   const poseRef = useRef<MobiusPose>({
     morph: 0,
@@ -243,26 +245,30 @@ export default function MobiusStage() {
       p.pxScale = mix(ringR / ELLIPSE_RY, cur.pxScale, k);
       p.centerX = mix(logo.x, cur.centerX, k);
       p.centerY = mix(logo.y, cur.centerY, k);
-      p.rotY = mix(0, cur.rotY, k) + Math.sin(k * Math.PI) * 0.5;
+      p.rotY = mix(0, cur.rotY, k) + Math.sin(k * Math.PI) * 0.36;
       p.planeTilt = mix(0, cur.planeTilt, k);
       p.camTiltX = mix(0, cur.camTiltX, k);
-      p.camTiltZ = cur.camTiltZ - Math.sin(k * Math.PI) * 0.16;
+      p.camTiltZ = cur.camTiltZ - Math.sin(k * Math.PI) * 0.12;
     };
 
-    // The crown ends at the header and the lower part dissolves. `open` takes both edges away.
-    let masked = "";
+    // Lightweight GPU-composited cream scrims replace expensive per-frame CSS mask-image re-rasterization
+    let lastSpan = -1;
     const applyMask = () => {
-      const el = ribbonRef.current;
-      if (!el) return;
       const open = Math.max(smootherstep(0, 0.45, cur.morph), 1 - ringIntro.k);
-      const rest = open.toFixed(3);
-      const next =
-        open > 0.995
-          ? "none"
-          : `linear-gradient(to bottom, rgb(0 0 0 / ${rest}) 71px, #000 79px, #000 ${fade.from.toFixed(1)}px, rgb(0 0 0 / ${rest}) ${fade.to.toFixed(1)}px)`;
-      if (next === masked) return;
-      masked = next;
-      el.style.maskImage = next;
+      const scrimOpacity = (1 - open).toFixed(3);
+      if (topFadeRef.current) {
+        topFadeRef.current.style.opacity = scrimOpacity;
+      }
+      const bot = botFadeRef.current;
+      if (bot) {
+        const span = Math.max(24, fade.to - fade.from);
+        if (Math.abs(span - lastSpan) > 0.5) {
+          lastSpan = span;
+          bot.style.background = `linear-gradient(to bottom, rgb(247 241 230 / 0) 0px, #f7f1e6 ${span.toFixed(1)}px, #f7f1e6 100%)`;
+        }
+        bot.style.transform = `translate3d(0, ${Math.max(0, fade.from).toFixed(1)}px, 0)`;
+        bot.style.opacity = scrimOpacity;
+      }
     };
 
     const applyHaze = () => {
@@ -273,6 +279,15 @@ export default function MobiusStage() {
       const opacity = clamp01((1 - p.morph * 0.78) * (1 - p.exit)) * ringIntro.k;
       hazeRef.current.style.opacity = opacity.toFixed(3);
       hazeRef.current.style.transform = `translate3d(0, ${(p.centerY - window.innerHeight * 0.5).toFixed(1)}px, 0)`;
+    };
+
+    // Layout-free sync for GSAP intro updates (zero getBoundingClientRect() during cover -> hero zoom)
+    const syncIntro = () => {
+      applyHaze();
+      publishBeltPose(poseRef.current);
+      if (ringIntro.alpha > 0.002) {
+        wakeRibbonRef.current?.();
+      }
     };
 
     const step = (now: number) => {
@@ -354,6 +369,7 @@ export default function MobiusStage() {
     measureTarget();
     Object.assign(cur, target);
     ringIntro.redraw = kick;
+    ringIntro.sync = syncIntro;
     applyHaze();
     publishBeltPose(poseRef.current);
     wakeRibbonRef.current?.();
@@ -366,6 +382,7 @@ export default function MobiusStage() {
     return () => {
       cancelAnimationFrame(raf);
       ringIntro.redraw = null;
+      ringIntro.sync = null;
       ro.disconnect();
       window.removeEventListener("scroll", kick);
       window.removeEventListener("resize", kick);
@@ -381,6 +398,15 @@ export default function MobiusStage() {
       <div ref={ribbonRef} className="relative z-10 h-full w-full">
         <HeroRibbon poseRef={poseRef} wakeRef={wakeRibbonRef} className="h-full w-full" />
       </div>
+      <div
+        ref={topFadeRef}
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[86px] opacity-0 will-change-[opacity]"
+        style={{ background: "linear-gradient(to bottom, #f7f1e6 68px, rgb(247 241 230 / 0) 86px)" }}
+      />
+      <div
+        ref={botFadeRef}
+        className="pointer-events-none fixed inset-x-0 top-0 bottom-0 z-20 opacity-0 will-change-[transform,opacity]"
+      />
     </div>
   );
 }

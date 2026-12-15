@@ -10,7 +10,8 @@ export const ringIntro: {
   logo: { x: number; y: number; scale: number } | null; // the ring's centre on screen, and screen px per picture px
   hero: { x: number; y: number; a: number; b: number } | null; // the ring in the hero: centre, half width, half height
   redraw: (() => void) | null;
-} = { k: 1, alpha: 1, logo: null, hero: null, redraw: null };
+  sync: (() => void) | null; // layout-free fast update during intro zoom (no getBoundingClientRect)
+} = { k: 1, alpha: 1, logo: null, hero: null, redraw: null, sync: null };
 
 // Runs in <head>, before anything is painted. The opening plays once per visit (a browser tab), only when the home page
 // opens at its top, and never for someone whose device asks for less motion. If the page's own script has not taken over after

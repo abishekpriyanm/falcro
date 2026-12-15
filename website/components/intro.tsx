@@ -15,8 +15,8 @@ gsap.registerPlugin(useGSAP);
   - Any tap, scroll or key ends it: the page opens, and the bird goes straight to the menu's logo.
   - lib/intro.ts decides in <head> whether it plays at all. Not playing it needs nothing from here.
 */
-const COVER = 3; // s, the longest the page stays covered
-const FLIGHT = 3.5; // s
+const COVER = 2.85; // s, the longest the page stays covered
+const FLIGHT = 3.95; // s (includes graceful extra small landing arc around the left of the logo)
 
 type Box = { x: number; y: number; size: number }; // where the logo picture's (255, 215) is, and the picture's height
 
@@ -27,37 +27,42 @@ const boxOf = (el: Element): Box => {
 };
 
 // One loop: in from the bottom left close to us, along under the ring, up its right side, away behind its top, forward
-// through the middle, and home. Yaw past 90 is the bird flying to the left.
+// through the middle, then a small extra swoop around the LEFT of the menu logo so yaw turns smoothly 168->204->254->328->360
+// and lands facing RIGHT with zero backwards spin.
 function route(home: Box): Key[] {
   const W = window.innerWidth;
   const H = window.innerHeight;
   const ring = ringIntro.hero ?? { x: W / 2, y: H / 2, a: W * 0.4, b: H * 0.35 };
   const { x, y, a, b } = ring;
-  const end = { t: FLIGHT, ...home, yaw: 0, climb: 0, roll: 0, tilt: 0 };
+  const end: Key = { t: FLIGHT, ...home, yaw: 360, climb: 0, roll: 0, tilt: 0 };
   if (W < 640)
     return [
       { t: 0, x: -W * 0.5, y: H * 0.93, size: H * 0.36, yaw: -14, climb: 10, roll: 12, tilt: 12 },
-      { t: 0.75, x: W * 0.42, y: H * 0.79, size: H * 0.27, yaw: 14, climb: 16, roll: -10, tilt: 14 },
-      { t: 1.4, x: W * 0.83, y: H * 0.5, size: H * 0.175, yaw: 52, climb: 44, roll: -26, tilt: 14 },
-      { t: 1.95, x: x + a * 0.92, y: y - b * 0.62, size: H * 0.105, yaw: 112, climb: 34, roll: -30, tilt: 12 },
-      { t: 2.4, x: x + a * 0.22, y: y - b * 0.96, size: H * 0.082, yaw: 172, climb: -6, roll: -14, tilt: 12 },
-      { t: 2.8, x: x - a * 0.16, y: y - b * 0.06, size: H * 0.08, yaw: 204, climb: -8, roll: 8, tilt: 12 },
-      { t: 3.14, x: home.x + W * 0.13, y: home.y + 44, size: home.size * 1.45, yaw: 138, climb: 26, roll: 16, tilt: 12 },
+      { t: 0.72, x: W * 0.42, y: H * 0.79, size: H * 0.27, yaw: 14, climb: 16, roll: -10, tilt: 14 },
+      { t: 1.36, x: W * 0.83, y: H * 0.5, size: H * 0.175, yaw: 52, climb: 44, roll: -26, tilt: 14 },
+      { t: 1.88, x: x + a * 0.92, y: y - b * 0.62, size: H * 0.105, yaw: 112, climb: 34, roll: -30, tilt: 12 },
+      { t: 2.34, x: x + a * 0.22, y: y - b * 0.96, size: H * 0.082, yaw: 168, climb: -4, roll: -14, tilt: 12 },
+      { t: 2.74, x: x - a * 0.18, y: y - b * 0.18, size: H * 0.082, yaw: 204, climb: -8, roll: 10, tilt: 14 },
+      // Extra small curved landing arc (mobile-safe left margin) -> lands facing right (yaw 360 == 0)
+      { t: 3.16, x: home.x + Math.min(58, W * 0.15), y: home.y + 72, size: home.size * 1.55, yaw: 252, climb: -2, roll: 20, tilt: 12 },
+      { t: 3.54, x: Math.max(home.size * 0.56, home.x - 16), y: home.y + 22, size: home.size * 1.2, yaw: 326, climb: 16, roll: 10, tilt: 6 },
       end,
     ];
   return [
     { t: 0, x: -W * 0.2, y: y + b * 0.98, size: H * 0.62, yaw: -14, climb: 4, roll: 14, tilt: 12 },
-    { t: 0.8, x: x - a * 0.22, y: y + b * 0.86, size: H * 0.4, yaw: 10, climb: 6, roll: -8, tilt: 16 },
-    { t: 1.4, x: x + a * 0.62, y: y + b * 0.42, size: H * 0.29, yaw: 40, climb: 32, roll: -26, tilt: 16 },
-    { t: 1.9, x: x + a * 0.92, y: y - b * 0.56, size: H * 0.2, yaw: 104, climb: 40, roll: -34, tilt: 12 },
-    { t: 2.35, x: x + a * 0.36, y: y - b * 0.98, size: H * 0.145, yaw: 168, climb: -2, roll: -18, tilt: 12 },
-    { t: 2.78, x: x - a * 0.14, y: y - b * 0.68, size: H * 0.12, yaw: 206, climb: -10, roll: 12, tilt: 14 },
-    { t: 3.16, x: home.x + Math.min(150, W * 0.11), y: home.y + 58, size: home.size * 1.9, yaw: 140, climb: 22, roll: 18, tilt: 12 },
+    { t: 0.78, x: x - a * 0.22, y: y + b * 0.86, size: H * 0.4, yaw: 10, climb: 6, roll: -8, tilt: 16 },
+    { t: 1.38, x: x + a * 0.62, y: y + b * 0.42, size: H * 0.29, yaw: 40, climb: 32, roll: -26, tilt: 16 },
+    { t: 1.88, x: x + a * 0.92, y: y - b * 0.56, size: H * 0.2, yaw: 104, climb: 40, roll: -34, tilt: 12 },
+    { t: 2.34, x: x + a * 0.36, y: y - b * 0.98, size: H * 0.145, yaw: 168, climb: -2, roll: -18, tilt: 12 },
+    { t: 2.74, x: x - a * 0.18, y: y - b * 0.64, size: H * 0.125, yaw: 204, climb: -8, roll: 10, tilt: 14 },
+    // Extra small curved landing arc: sweeps forward-left below the logo, turns right, perches straight into the ring
+    { t: 3.16, x: home.x + Math.min(88, W * 0.065), y: home.y + 82, size: home.size * 1.9, yaw: 254, climb: -2, roll: 22, tilt: 13 },
+    { t: 3.54, x: Math.max(home.size * 0.72, home.x - Math.min(72, W * 0.052)), y: home.y + 24, size: home.size * 1.28, yaw: 328, climb: 18, roll: 10, tilt: 6 },
     end,
   ];
 }
 // When the bird is further away than the ring (seconds into the flight).
-const BEHIND = [1.92, 2.66];
+const BEHIND = [1.88, 2.66];
 
 export default function Intro() {
   const [over, setOver] = useState(false);
@@ -92,8 +97,8 @@ export default function Intro() {
       ringIntro.alpha = 0;
       const s = start.size / MARK_H;
       ringIntro.logo = { x: start.x + (RING_AT.x - MARK_CX) * s, y: start.y + (RING_AT.y - MARK_CY) * s, scale: s };
-      const ring = () => ringIntro.redraw?.();
-      ring();
+      const ring = () => (ringIntro.sync ?? ringIntro.redraw)?.();
+      ringIntro.redraw?.();
 
       const draw = () => {
         if (!bird) return;
@@ -106,13 +111,19 @@ export default function Intro() {
         if (pose.wing < 1) pose.bend = 0;
         lastWing = pose.wing;
         lastAt = now;
-        trail = trail.filter((p) => now - p.at < 0.85);
+        // Compact trail in place to avoid per-frame array allocations during flight
+        let write = 0;
+        for (let i = 0; i < trail.length; i++) {
+          if (now - trail[i].at < 0.85) trail[write++] = trail[i];
+        }
+        trail.length = write;
         if (phase !== "cover" && pose.lit > 0.4) trail.push({ x: pose.x, y: pose.y + pose.size * 0.06, w: 0, a: 0, at: now });
-        trail.forEach((p) => {
+        for (let i = 0; i < trail.length; i++) {
+          const p = trail[i];
           const age = 1 - (now - p.at) / 0.85;
           p.w = 0.3 + age * Math.min(2.2, pose.size * 0.012);
           p.a = age * age * 0.5 * pose.lit;
-        });
+        }
         bird.draw(pose, trail);
       };
 
@@ -146,13 +157,15 @@ export default function Intro() {
         beat(tl, 0.46, 0.46, 114, 34);
         beat(tl, 0.92, 0.48, 108, 46);
         tl.to(pose, { wing: 68, duration: 0.4, ease: "sine.out" }, 1.4) // the glide
-          .to(pose, { wing: 60, duration: 0.9, ease: "sine.inOut" }, 1.8)
-          .to(pose, { wing: 84, duration: 0.2, ease: "sine.inOut" }, 2.72)
-          .to(pose, { wing: 40, duration: 0.24, ease: "sine.inOut" }, 2.92) // brakes
-          .to(pose, { wing: 0, duration: 0.34, ease: "sine.out" }, 3.16)
+          .to(pose, { wing: 60, duration: 1.05, ease: "sine.inOut" }, 1.8)
+          .to(pose, { wing: 92, duration: 0.2, ease: "sine.inOut" }, 2.85) // turning flap into the swoop
+          .to(pose, { wing: 48, duration: 0.22, ease: "sine.inOut" }, 3.05)
+          .to(pose, { wing: 68, duration: 0.18, ease: "sine.inOut" }, 3.27) // braking beat left of the logo
+          .to(pose, { wing: 34, duration: 0.16, ease: "sine.inOut" }, 3.45)
+          .to(pose, { wing: 0, duration: 0.34, ease: "sine.out" }, 3.61) // effortless perch flare
           .to(pose, { tail: -10, duration: 0.5, ease: "sine.inOut" }, 1.3)
-          .to(pose, { tail: 0, duration: 0.5, ease: "sine.inOut" }, 2.9)
-          .to(pose, { lit: 0, duration: 0.3, ease: "sine.in" }, 3.18)
+          .to(pose, { tail: 0, duration: 0.55, ease: "sine.inOut" }, 3.3)
+          .to(pose, { lit: 0, duration: 0.35, ease: "sine.in" }, 3.55)
           .set(c, { zIndex: 30 }, 0)
           .set(c, { zIndex: 0 }, BEHIND[0])
           .set(c, { zIndex: 50 }, BEHIND[1]);
@@ -182,7 +195,7 @@ export default function Intro() {
         }
         const home = boxOf(homeMark);
         const { x, y, size, yaw, climb, roll, tilt } = pose;
-        const far = yaw > 180;
+        const far = yaw > 120;
         const left = home.x < x;
         keys = [
           { t: 0, x, y, size, yaw, climb, roll, tilt },
@@ -231,17 +244,21 @@ export default function Intro() {
           .fromTo(band, { x: 0, xPercent: -130, skewX: -18 }, { xPercent: 330, skewX: -18, duration: 0.85, ease: "power1.inOut" }, 1 - FROM)
           .set(light.current, { autoAlpha: 0 }, 1.9 - FROM)
 
-          .addLabel("lift", 1.95 - FROM)
+          .addLabel("lift", 1.86 - FROM)
           .to(ringPic, { opacity: 1, duration: 0.12, ease: "none" }, "lift")
-          .to(ringIntro, { alpha: 1, duration: 0.26, ease: "none", onUpdate: ring }, "lift+=0.1")
-          .to([ringPic, arcsPic], { opacity: 0, duration: 0.2, ease: "none" }, "lift+=0.28")
-          .to(ringIntro, { k: 1, duration: 0.95, ease: "power3.inOut", onUpdate: ring }, "lift+=0.1")
+          .to(ringIntro, { alpha: 1, duration: 0.28, ease: "none", onUpdate: ring }, "lift+=0.08")
+          .to([ringPic, arcsPic], { opacity: 0, duration: 0.22, ease: "none" }, "lift+=0.26")
+          .to(ringIntro, { k: 1, duration: 1.0, ease: "power3.inOut", onUpdate: ring }, "lift+=0.08")
           .to(pose, { lit: 1, duration: 0.2, ease: "none" }, "lift")
           .to(pose, { yaw: -24, climb: 26, roll: 12, tilt: 14, duration: 0.5, ease: "sine.inOut" }, "lift")
-          .to(away, { x: W + start.size * 2.2, y: -start.size * 1.5, size: start.size * 2.5, duration: 0.92, ease: "power2.in", onUpdate: () => void Object.assign(pose, away) }, "lift");
-        beat(tl, 1.95 - FROM, 0.4, 112, 34);
-        beat(tl, 2.35 - FROM, 0.4, 110, 40);
-        tl.to(cover.current, { autoAlpha: 0, duration: 0.42, ease: "power1.inOut" }, COVER - 0.5 - FROM)
+          .to(away, { x: W + start.size * 2.2, y: -start.size * 1.5, size: start.size * 2.5, duration: 0.9, ease: "power2.in", onUpdate: () => void Object.assign(pose, away) }, "lift");
+        beat(tl, 1.86 - FROM, 0.38, 112, 34);
+        beat(tl, 2.24 - FROM, 0.38, 110, 40);
+        // Subtle cinematic scale-out fade + overlap headline reveal right before cover clears
+        tl.to(cover.current, { autoAlpha: 0, scale: 1.03, duration: 0.52, ease: "power2.inOut" }, COVER - 0.54 - FROM)
+          .add(() => {
+            root.classList.remove("intro-on");
+          }, COVER - 0.34 - FROM)
           .add(() => {
             uncover();
             fly();

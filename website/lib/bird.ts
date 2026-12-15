@@ -167,14 +167,20 @@ function parts(px: number, py: number) {
 const RAD = Math.PI / 180;
 
 export function createBird(canvas: HTMLCanvasElement, picture: HTMLImageElement) {
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true });
+  const gl = canvas.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    premultipliedAlpha: true,
+    powerPreference: "high-performance",
+  });
   if (!gl) return null;
   const bird = program(gl, VERT, FRAG);
   const trail = program(gl, TRAIL_VERT, TRAIL_FRAG);
   if (!bird || !trail) return null;
 
-  const COLS = 85;
-  const ROWS = 74;
+  // Balanced mesh density (~4x fewer vertices than 85x74) for crisp 60-120fps WebGL2 flight
+  const COLS = 44;
+  const ROWS = 38;
   const verts = new Float32Array((COLS + 1) * (ROWS + 1) * 4);
   const index = new Uint16Array(COLS * ROWS * 6);
   for (let r = 0, v = 0; r <= ROWS; r++)
@@ -222,8 +228,11 @@ export function createBird(canvas: HTMLCanvasElement, picture: HTMLImageElement)
   let w = 1;
   let h = 1;
 
+  const MAX_TRAIL = 128;
+  const trailBuf = new Float32Array(MAX_TRAIL * 6);
+
   const size = () => {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     w = window.innerWidth;
     h = window.innerHeight;
     canvas.width = Math.round(w * dpr);
@@ -233,22 +242,29 @@ export function createBird(canvas: HTMLCanvasElement, picture: HTMLImageElement)
   size();
 
   const drawTrail = (points: TrailPoint[]) => {
-    if (points.length < 3) return;
-    const data = new Float32Array(points.length * 6);
-    points.forEach((p, i) => {
-      const a = points[Math.max(0, i - 1)];
-      const b = points[Math.min(points.length - 1, i + 1)];
+    const n = Math.min(points.length, MAX_TRAIL);
+    if (n < 3) return;
+    for (let i = 0; i < n; i++) {
+      const p = points[i];
+      const a = points[i > 0 ? i - 1 : 0];
+      const b = points[i < n - 1 ? i + 1 : n - 1];
       const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       const nx = (-(b.y - a.y) / l) * p.w;
       const ny = ((b.x - a.x) / l) * p.w;
-      data.set([p.x + nx, p.y + ny, p.a, p.x - nx, p.y - ny, p.a], i * 6);
-    });
+      const off = i * 6;
+      trailBuf[off] = p.x + nx;
+      trailBuf[off + 1] = p.y + ny;
+      trailBuf[off + 2] = p.a;
+      trailBuf[off + 3] = p.x - nx;
+      trailBuf[off + 4] = p.y - ny;
+      trailBuf[off + 5] = p.a;
+    }
     gl.useProgram(trail);
     gl.uniform2f(trailView, w, h);
     gl.bindVertexArray(strip);
     gl.bindBuffer(gl.ARRAY_BUFFER, stripData);
-    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, points.length * 2);
+    gl.bufferData(gl.ARRAY_BUFFER, trailBuf.subarray(0, n * 6), gl.DYNAMIC_DRAW);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, n * 2);
   };
 
   const draw = (p: BirdPose, points: TrailPoint[] = []) => {
