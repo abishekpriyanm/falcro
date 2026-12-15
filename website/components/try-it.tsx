@@ -238,7 +238,7 @@ export default function TryIt() {
           <Spotlight className="relative mt-20 rounded-card border border-line bg-raised p-6 text-center shadow-soft sm:p-10">
             <RibbonMark line="a" className="top-0 -left-2.5 sm:-left-4 lg:left-1/2" />
             <h3 className="relative z-10 text-[clamp(1.25rem,2.4vw,1.5rem)] leading-tight [overflow-wrap:anywhere] text-ink">
-              What should we help <span className="text-gold-text">{name}</span> with first?
+              What should we help {typedName(state) ? <span className="text-gold-text">{name}</span> : "you"} with first?
             </h3>
             <div className="relative z-10 mt-6 grid gap-2.5 sm:flex sm:flex-wrap sm:justify-center">
               {[...services.map((s) => ({ id: s.id, name: s.name })), { id: "not-sure", name: "Not sure yet" }].map((s) => (

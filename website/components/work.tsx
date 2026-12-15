@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Globe, Layers, LayoutDashboard, Smartphone, X, type LucideIcon } from "lucide-react";
 import type { Product, Project } from "@/lib/content";
 import { projectConveyorCard, smootherstep, subscribeBeltPose, type MobiusPose } from "@/lib/ribbon";
-import { scrollToY } from "@/lib/scroll";
+import { scrollToId, scrollToY } from "@/lib/scroll";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
 import Spotlight from "./spotlight";
+import { Button } from "./ui/button";
 
 const kinds: Record<Product["kind"], { icon: LucideIcon; one: string; many: string }> = {
   website: { icon: Globe, one: "Website", many: "websites" },
@@ -120,7 +121,7 @@ function WorkMobile({ projects, staticGrid }: { projects: Project[]; staticGrid:
             ))}
           </ul>
           {projects.length > 1 ? (
-            <div className="mt-4 flex justify-center gap-2">
+            <div className="flex justify-center">
               {projects.map((p, idx) => (
                 <button
                   key={p.customer}
@@ -128,11 +129,15 @@ function WorkMobile({ projects, staticGrid }: { projects: Project[]; staticGrid:
                   onClick={() => jump(idx)}
                   aria-label={`Show ${p.customer}`}
                   aria-pressed={idx === active}
-                  className={cn(
-                    "h-2 cursor-pointer rounded-full transition-[width,background-color] duration-250 ease-out-quart",
-                    idx === active ? "w-7 bg-champagne" : "w-2 bg-line-strong hover:bg-champagne/60",
-                  )}
-                />
+                  className="group grid h-11 min-w-6 cursor-pointer place-items-center px-1"
+                >
+                  <span
+                    className={cn(
+                      "block h-2 rounded-full transition-[width,background-color] duration-250 ease-out-quart",
+                      idx === active ? "w-7 bg-champagne" : "w-2 bg-line-strong group-hover:bg-champagne/60",
+                    )}
+                  />
+                </button>
               ))}
             </div>
           ) : null}
@@ -396,6 +401,9 @@ function ProjectCard({
   phoneWrapRef?: (el: HTMLDivElement | null) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const quoteBy = useRef<"pointer" | "keyboard" | null>(null); // the popup is closing to go to the quote form
+  const uid = useId();
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const [viewAll, setViewAll] = useState(false);
@@ -406,7 +414,11 @@ function ProjectCard({
   const hasMultiple = p.products.length > 1;
 
   const step = (dir: -1 | 1) => {
-    setActiveIdx((i) => (i + dir + p.products.length) % p.products.length);
+    const next = (activeIdx + dir + p.products.length) % p.products.length;
+    setActiveIdx(next);
+    const tab = tabs.current[next];
+    if (tabs.current.includes(document.activeElement as HTMLButtonElement)) tab?.focus();
+    else tab?.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
 
   return (
@@ -510,6 +522,14 @@ function ProjectCard({
             e.preventDefault();
             panel.current?.focus();
           }}
+          onCloseAutoFocus={(e) => {
+            if (!quoteBy.current) return;
+            // Left for the quote form: go there instead of back to the card.
+            e.preventDefault();
+            if (quoteBy.current === "keyboard") document.querySelector<HTMLElement>("#quote input")?.focus({ preventScroll: true });
+            quoteBy.current = null;
+            scrollToId("quote-form");
+          }}
           onKeyDown={(e) => {
             if (!hasMultiple || viewAll) return;
             if (e.key === "ArrowRight") {
@@ -535,7 +555,7 @@ function ProjectCard({
                   className="hidden min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-raised px-4 text-[0.875rem] font-medium text-ink transition-colors hover:border-champagne hover:bg-champagne-wash sm:inline-flex"
                 >
                   <Layers className="size-4 text-champagne-ink" strokeWidth={1.75} aria-hidden />
-                  {viewAll ? "Interactive view" : `All ${p.products.length}`}
+                  {viewAll ? "One at a time" : `All ${p.products.length}`}
                 </button>
               ) : null}
               <Dialog.Close aria-label="Close" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised text-ink transition-colors hover:border-ink/40 hover:bg-surface">
@@ -546,19 +566,25 @@ function ProjectCard({
 
           {hasMultiple && !viewAll ? (
             <div className="flex items-center justify-between gap-4 border-b border-line bg-surface/60 px-5 py-2.5 sm:px-8">
-              <div role="tablist" aria-label="Deliverables" className="flex flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div role="tablist" aria-label="What we built" className="flex flex-1 items-center gap-1.5 overflow-x-auto py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {p.products.map((prod, idx) => {
                   const selected = idx === activeIdx;
                   const TabIcon = kinds[prod.kind].icon;
                   return (
                     <button
                       key={prod.name}
+                      ref={(el) => {
+                        tabs.current[idx] = el;
+                      }}
+                      id={`${uid}-tab-${idx}`}
                       role="tab"
+                      aria-controls={`${uid}-panel`}
+                      tabIndex={selected ? 0 : -1}
                       aria-selected={selected}
                       type="button"
                       onClick={() => setActiveIdx(idx)}
                       className={cn(
-                        "relative inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 py-2 text-[0.875rem] transition-colors",
+                        "relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[0.875rem] transition-colors focus-visible:-outline-offset-2 md:min-h-9",
                         selected ? "font-medium text-ink" : "text-ink-soft hover:text-ink",
                       )}
                     >
@@ -595,7 +621,7 @@ function ProjectCard({
                 ))}
               </ul>
             ) : (
-              <div className="grid gap-6 md:grid-cols-12 md:items-center lg:gap-10">
+              <div {...(hasMultiple ? { id: `${uid}-panel`, role: "tabpanel", "aria-labelledby": `${uid}-tab-${activeIdx}` } : {})} className="grid gap-6 md:grid-cols-12 md:items-center lg:gap-10">
                 <div className="md:col-span-7">
                   <div key={activeItem.name} className={still ? "" : "animate-[card-swap_200ms_var(--ease-out-quart)]"}>
                     <DeviceShowcase item={activeItem} />
@@ -619,7 +645,7 @@ function ProjectCard({
                         href={activeItem.link}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-champagne px-5 text-[0.95rem] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.28)] transition-colors hover:bg-champagne-hover"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] font-medium text-ink transition-colors hover:border-champagne hover:bg-champagne-wash"
                       >
                         Visit the website
                         <ArrowUpRight className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
@@ -664,6 +690,16 @@ function ProjectCard({
                 </figcaption>
               </figure>
             ) : null}
+          </div>
+
+          <div className="flex items-center justify-between gap-4 border-t border-line-strong bg-raised/70 px-5 py-3 sm:px-8">
+            <p className="hidden text-ink-soft sm:block">Want something like this for your business?</p>
+            <Dialog.Close asChild>
+              <Button className="w-full sm:w-auto" onClick={(e) => (quoteBy.current = e.detail === 0 ? "keyboard" : "pointer")}>
+                Get a free quote
+                <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
+              </Button>
+            </Dialog.Close>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

@@ -38,10 +38,12 @@ type Values = z.infer<typeof schema>;
 // Sent by the live example: the service chosen there, and the business name if the visitor typed one.
 export const SERVICE_EVENT = "falcro:service";
 export type ServiceChoice = { service: string; business?: string };
+// With no form service set, the request goes out through the visitor's own mail app, and the form says so before they press.
+const sendsByMailApp = !company.web3formsKey && !company.formEndpoint;
 const serviceName = (id: string) => services.find((s) => s.id === id)?.name ?? "Not sure yet";
 
 const field =
-  "h-12 w-full rounded-inner border border-line-strong bg-raised px-4 text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate/60 focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] aria-[invalid=true]:border-danger";
+  "h-12 w-full rounded-inner border border-slate/80 bg-raised px-4 text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] aria-[invalid=true]:border-danger";
 
 function Err({ id, msg }: { id: string; msg?: string }) {
   return (
@@ -87,7 +89,7 @@ export default function QuoteForm() {
     const service = serviceName(v.service);
     const subject = `Free quote request: ${service}`;
 
-    if (!company.web3formsKey && !company.formEndpoint) {
+    if (sendsByMailApp) {
       // No form service yet: open the visitor's mail app with the request written out.
       const body = [`Name: ${v.name}`, `Phone: ${v.phone}`, v.email && `Email: ${v.email}`, v.business && `Business: ${v.business}`, `Service: ${service}`, `\n${v.project}`].filter(Boolean).join("\n");
       window.location.href = `mailto:${company.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
@@ -223,6 +225,7 @@ export default function QuoteForm() {
         />
         <Err id="f-brief-err" msg={errors.project?.message} />
       </div>
+      {sendsByMailApp ? <p className="text-[0.95rem] text-ink-soft sm:col-span-2">Your mail app opens with this written out. Press Send there to reach us.</p> : null}
       <div className="flex flex-col items-start gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
         <Button type="submit" size="lg" disabled={sending} className="w-full sm:w-auto">
           {sending ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}

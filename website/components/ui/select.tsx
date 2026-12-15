@@ -13,7 +13,7 @@ export function SelectTrigger({ className, children, ...props }: React.Component
   return (
     <S.Trigger
       className={cn(
-        "flex h-12 w-full items-center justify-between gap-2 rounded-inner border border-line-strong bg-raised px-4 text-left text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate/60 focus-visible:border-ink focus-visible:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] data-[placeholder]:text-slate aria-[invalid=true]:border-danger",
+        "flex h-12 w-full items-center justify-between gap-2 rounded-inner border border-slate/80 bg-raised px-4 text-left text-[0.95rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate focus-visible:border-ink focus-visible:shadow-[0_0_0_3px_rgb(184_149_94/0.25)] data-[placeholder]:text-slate aria-[invalid=true]:border-danger",
         className,
       )}
       {...props}
