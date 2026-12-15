@@ -7,6 +7,7 @@ import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
 import Spotlight from "../spotlight";
 import { SampleNote, StageHead } from "./stage-head";
+import { EASE, PILL } from "@/lib/motion";
 
 /*
   Stage 3 ("Scale operations"): the owner's list, live counter, and prepared example answers.
@@ -44,7 +45,7 @@ export default function Owner({
             <p className="font-display text-[14px] font-bold [overflow-wrap:anywhere] text-ink-soft">{name}</p>
             <div
               className={cn(
-                "relative flex items-center justify-between gap-3 overflow-hidden rounded-inner px-3.5 py-2.5 transition-colors duration-300",
+                "relative flex items-center justify-between gap-3 overflow-hidden rounded-inner px-3.5 py-2.5 transition duration-300",
                 arrived ? "bg-champagne-wash ring-1 ring-champagne" : "bg-surface/75",
               )}
             >
@@ -53,7 +54,7 @@ export default function Owner({
                   aria-hidden="true"
                   initial={{ opacity: 0.9 }}
                   animate={{ opacity: 0 }}
-                  transition={{ duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 1.05, ease: EASE }}
                   className="pointer-events-none absolute inset-0 bg-champagne/30 ring-1 ring-inset ring-champagne"
                 />
               ) : null}
@@ -65,7 +66,7 @@ export default function Owner({
                     initial={reduce || !arrived ? false : { opacity: 0, y: -8 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                    transition={reduce ? { duration: 0 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    transition={reduce ? { duration: 0 } : { duration: 0.18, ease: EASE }}
                     className="inline-block font-display text-[1.25rem] leading-none font-bold text-ink tabular"
                   >
                     {count}
@@ -97,8 +98,8 @@ export default function Owner({
                       reduce
                         ? { duration: 0 }
                         : isNew
-                          ? { duration: 0.3, ease: [0.16, 1, 0.3, 1] }
-                          : { duration: 0.32, ease: [0.16, 1, 0.3, 1] }
+                          ? { duration: 0.3, ease: EASE }
+                          : { duration: 0.32, ease: EASE }
                     }
                     className={cn(
                       "relative flex min-h-[54px] min-w-0 items-center justify-between gap-3 overflow-hidden px-3.5 py-2.5",
@@ -110,7 +111,7 @@ export default function Owner({
                         aria-hidden="true"
                         initial={{ opacity: 1 }}
                         animate={{ opacity: 0 }}
-                        transition={{ duration: 1.05, ease: [0.16, 1, 0.3, 1] }}
+                        transition={{ duration: 1.05, ease: EASE }}
                         className="pointer-events-none absolute inset-0 bg-champagne/35 ring-1 ring-inset ring-champagne"
                       />
                     ) : null}
@@ -170,7 +171,7 @@ export default function Owner({
                     aria-pressed={active}
                     onClick={() => onAsk(i)}
                     className={cn(
-                      "relative min-h-11 cursor-pointer rounded-full border px-3.5 py-2 text-left text-[13.5px] leading-snug transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
+                      "relative min-h-11 cursor-pointer rounded-full border px-3.5 py-2 text-left text-[13.5px] leading-snug transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink",
                       active
                         ? "border-champagne font-medium text-ink"
                         : "border-line-strong bg-raised text-ink hover:border-champagne/70 hover:bg-champagne-wash/40",
@@ -180,7 +181,7 @@ export default function Owner({
                       <motion.span
                         layoutId={`owner-q-${b.id}`}
                         aria-hidden="true"
-                        transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                        transition={PILL}
                         className="absolute inset-0 rounded-full bg-champagne-wash"
                       />
                     ) : active ? (
@@ -199,7 +200,7 @@ export default function Owner({
                   initial={reduce ? false : { opacity: 0.3, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={reduce ? { opacity: 0 } : { opacity: 0, y: -3 }}
-                  transition={reduce ? { duration: 0.01 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                  transition={reduce ? { duration: 0.01 } : { duration: 0.18, ease: EASE }}
                   className="rounded-inner rounded-tl-[4px] bg-surface/75 px-3.5 py-3 text-[14px] leading-relaxed text-ink"
                 >
                   {activeAnswer}

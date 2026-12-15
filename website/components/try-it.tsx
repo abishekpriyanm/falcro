@@ -2,6 +2,7 @@
 
 import { useEffect, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import gsap from "gsap";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import { services } from "@/lib/content";
@@ -9,6 +10,7 @@ import { businesses, businessOf, counterOf, demoReducer, initialDemo, NAME_MAX, 
 import { scrollToId, scrollToY } from "@/lib/scroll";
 import { useIsomorphicLayoutEffect } from "@/lib/use-isomorphic-layout-effect";
 import { useStill } from "@/lib/use-still";
+import { cn } from "@/lib/utils";
 import { SERVICE_EVENT, type ServiceChoice } from "./quote-form";
 import { RibbonMark } from "./ribbon-line";
 import Spotlight from "./spotlight";
@@ -18,6 +20,7 @@ import OrderDot from "./try-it/order-dot";
 import Owner from "./try-it/owner";
 import Website from "./try-it/website";
 import { Button } from "./ui/button";
+import { EASE, PILL } from "@/lib/motion";
 
 const MENU = 72; // px the menu covers at the top
 const PHONE_BAR = 100; // px the call and quote bar covers at the bottom of a phone, with room for a home indicator
@@ -30,6 +33,9 @@ export default function TryIt() {
   const [state, act] = useReducer(demoReducer, initialDemo);
   const [riding, setRiding] = useState(false);
   const [personal, setPersonal] = useState(false); // the name field is open
+  const [opened, setOpened] = useState(false); // phones show only the shop sign and one button until this is asked for
+  const rest = opened ? "" : "max-sm:hidden";
+  const opener = useRef<HTMLDivElement>(null);
   const stages = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const sign = useRef<HTMLDivElement>(null);
@@ -97,6 +103,17 @@ export default function TryIt() {
     if (travelling && still) act({ type: "arrive" });
   }, [travelling, still]);
 
+  // Opened on a phone: what was hidden comes in where the button was.
+  const openAll = () => {
+    const before = sign.current?.getBoundingClientRect().top ?? 0;
+    flushSync(() => setOpened(true));
+    opener.current?.focus({ preventScroll: true });
+    // a button has come in above the sign: keep the sign where the visitor is looking
+    window.scrollBy({ top: (sign.current?.getBoundingClientRect().top ?? 0) - before, behavior: "instant" });
+    if (still || !opener.current || !stages.current) return;
+    gsap.from([opener.current, stages.current], { opacity: 0, y: 24, duration: 0.5, ease: "power3.out", stagger: 0.1, clearProps: "all" });
+  };
+
   const backToSample = () => {
     act({ type: "name", value: "" });
     flushSync(() => setPersonal(false));
@@ -126,8 +143,8 @@ export default function TryIt() {
               <p className="mt-4 max-w-[46ch] text-[1.08rem] text-ink-soft">
                 Explore a live example of how a business can attract customers, showcase its services and receive orders.
               </p>
-              <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <Button asChild>
+              <div className={cn("mt-7 flex flex-col gap-3 sm:flex-row sm:flex-wrap", rest)}>
+                <Button asChild className="max-sm:hidden">
                   <a href="#try-stages">
                     Explore a sample business
                     <ArrowDown className="size-4" strokeWidth={1.75} aria-hidden />
@@ -145,7 +162,7 @@ export default function TryIt() {
                     <label htmlFor="try-name" className="text-[0.95rem] font-medium text-ink">
                       Your business name
                     </label>
-                    <button type="button" onClick={backToSample} className="min-h-11 cursor-pointer text-[0.95rem] text-ink underline decoration-champagne underline-offset-[0.3em] transition-colors hover:text-champagne-ink">
+                    <button type="button" onClick={backToSample} className="min-h-11 cursor-pointer text-[0.95rem] text-ink underline decoration-champagne underline-offset-[0.3em] transition hover:text-champagne-ink">
                       Use the sample name
                     </button>
                   </div>
@@ -166,7 +183,7 @@ export default function TryIt() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur();
                     }}
-                    className="h-14 w-full rounded-inner border border-slate/80 bg-raised px-4 text-[1.05rem] text-ink outline-none transition-[border-color,box-shadow] duration-200 hover:border-slate focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)]"
+                    className="h-14 w-full rounded-inner border border-slate/80 bg-raised px-4 text-[1.05rem] text-ink outline-none transition-[border-color,box-shadow] hover:border-slate focus:border-ink focus:shadow-[0_0_0_3px_rgb(184_149_94/0.25)]"
                   />
                   <p id="try-name-note" className="text-[0.95rem] text-slate">
                     It appears in every example below. We only see it if you send the quote form.
@@ -183,12 +200,19 @@ export default function TryIt() {
                     initial={still ? false : { opacity: 0.2, y: 6 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={still ? { opacity: 0 } : { opacity: 0, y: -4 }}
-                    transition={still ? { duration: 0.01 } : { duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                    transition={still ? { duration: 0.01 } : { duration: 0.24, ease: EASE }}
                   >
                     <Sign id={b.id} name={name} />
                   </motion.div>
                 </AnimatePresence>
               </div>
+              {opened ? null : (
+                <Button size="lg" onClick={openAll} aria-expanded={false} className="mt-5 w-full cursor-pointer sm:hidden">
+                  Try the live example
+                  <ArrowDown className="size-4" strokeWidth={1.75} aria-hidden />
+                </Button>
+              )}
+              <div ref={opener} tabIndex={-1} className={cn("outline-none", rest)}>
               <fieldset className="mt-5">
                 <legend className="text-[0.95rem] font-medium text-ink">Show me a</legend>
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -197,12 +221,12 @@ export default function TryIt() {
                     return (
                       <label key={x.id} className="relative cursor-pointer">
                         <input type="radio" name="try-type" value={x.id} checked={active} onChange={() => act({ type: "business", id: x.id })} className="peer sr-only" />
-                        <span className="relative inline-flex min-h-11 items-center rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] text-ink transition-colors duration-200 peer-checked:border-champagne peer-checked:font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink hover:border-ink/40">
+                        <span className="relative inline-flex min-h-11 items-center rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] text-ink transition peer-checked:border-champagne peer-checked:font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-ink hover:border-ink/40">
                           {active && !still ? (
                             <motion.span
                               layoutId="try-type-pill"
                               aria-hidden="true"
-                              transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                              transition={PILL}
                               className="absolute inset-0 rounded-full bg-champagne"
                             />
                           ) : active ? (
@@ -215,10 +239,11 @@ export default function TryIt() {
                   })}
                 </div>
               </fieldset>
+              </div>
             </div>
           </div>
 
-          <div ref={stages} id="try-stages" className="relative mt-14 sm:mt-16">
+          <div ref={stages} id="try-stages" className={cn("relative mt-14 sm:mt-16", rest)}>
             <Found b={b} name={name} />
             <RibbonMark line="a" className="-left-2.5 sm:-left-4" />
             <div className="relative mt-20 grid gap-20 lg:grid-cols-2 lg:gap-24">
@@ -235,7 +260,7 @@ export default function TryIt() {
             {state.phase === "arrived" ? `New in ${b.ownerTitle}: ${b.items[state.item].name}. It is first in the list. ${b.counter.label}: ${counterOf(state)}.` : null}
           </p>
 
-          <Spotlight className="relative mt-20 rounded-card border border-line bg-raised p-6 text-center shadow-soft sm:p-10">
+          <Spotlight className={cn("relative mt-20 rounded-card border border-line bg-raised p-6 text-center shadow-soft sm:p-10", rest)}>
             <RibbonMark line="a" className="top-0 -left-2.5 sm:-left-4 lg:left-1/2" />
             <h3 className="relative z-10 text-[clamp(1.25rem,2.4vw,1.5rem)] leading-tight [overflow-wrap:anywhere] text-ink">
               What should we help {typedName(state) ? <span className="text-gold-text">{name}</span> : "you"} with first?
@@ -246,7 +271,7 @@ export default function TryIt() {
                   key={s.id}
                   type="button"
                   onClick={(e) => chooseService(s.id, e.detail === 0)}
-                  className="min-h-11 cursor-pointer rounded-full border border-line-strong bg-bg px-5 text-[0.95rem] text-ink transition-[background-color,border-color,transform] duration-200 ease-out-quart hover:-translate-y-0.5 hover:border-champagne hover:bg-champagne-wash active:translate-y-0"
+                  className="min-h-11 cursor-pointer rounded-full border border-line-strong bg-bg px-5 text-[0.95rem] text-ink transition-[background-color,border-color,transform] ease-out-quart hover:-translate-y-0.5 hover:border-champagne hover:bg-champagne-wash active:translate-y-0"
                 >
                   {s.name}
                 </button>

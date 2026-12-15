@@ -7,6 +7,7 @@ import { useStill } from "@/lib/use-still";
 import Spotlight from "../spotlight";
 import { Motif } from "./business-art";
 import { SampleNote, StageHead } from "./stage-head";
+import { EASE } from "@/lib/motion";
 
 /*
   Stage 1 ("Get discovered"): a phone-style local search result beside a matching visiting card and social post.
@@ -29,7 +30,7 @@ export default function Found({ b, name }: { b: Business; name: string }) {
             initial={still ? false : { opacity: 0.35, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={still ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            transition={still ? { duration: 0.01 } : { duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={still ? { duration: 0.01 } : { duration: 0.22, ease: EASE }}
             className="grid min-w-0 gap-5 lg:grid-cols-[1.12fr_1fr] lg:items-stretch"
           >
             {/* Phone-style local search result */}

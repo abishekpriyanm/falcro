@@ -2,6 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AppWindow,
@@ -29,6 +32,9 @@ import { SERVICE_EVENT, type ServiceChoice } from "./quote-form";
 import Spotlight from "./spotlight";
 import { SampleNote } from "./try-it/stage-head";
 import { Button } from "./ui/button";
+import { EASE, PILL } from "@/lib/motion";
+
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const serviceIcons: Record<string, LucideIcon> = {
   websites: AppWindow,
@@ -137,7 +143,7 @@ export default function Services() {
               id={`svc-${s.id}`}
               aria-labelledby={`svc-${s.id}-h`}
               className={cn(
-                "rounded-card border transition-[background-color,border-color,box-shadow] duration-250 ease-out-quart",
+                "rounded-card border transition-[background-color,border-color,box-shadow] ease-out-quart",
                 isActive ? "border-champagne bg-raised shadow-soft" : "border-line bg-surface/55 hover:border-line-strong hover:bg-raised/80",
               )}
             >
@@ -152,7 +158,7 @@ export default function Services() {
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "mt-0.5 grid size-10 shrink-0 place-items-center rounded-inner border transition-colors duration-200",
+                      "mt-0.5 grid size-10 shrink-0 place-items-center rounded-inner border transition ",
                       isActive ? "border-champagne bg-champagne text-ink" : "border-line-strong bg-raised text-champagne-ink",
                     )}
                   >
@@ -203,7 +209,7 @@ export default function Services() {
                     {/* On mobile/tablet, show the interactive preview directly inside the active card */}
                     {isActive ? (
                       <div className="mt-5 lg:hidden">
-                        <ServicePreview service={s} still={still} />
+                        <ServicePreview service={s} still={still} play />
                       </div>
                     ) : null}
 
@@ -212,7 +218,7 @@ export default function Services() {
                         type="button"
                         tabIndex={isActive ? 0 : -1}
                         onClick={() => requestQuote(s.id)}
-                        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-champagne px-5 text-[0.95rem] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.28)] transition-colors hover:bg-champagne-hover"
+                        className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-champagne px-5 text-[0.95rem] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.28)] transition hover:bg-champagne-hover"
                       >
                         <span>
                           Get a quote for this service<span className="sr-only">: {s.name}</span>
@@ -244,18 +250,16 @@ export default function Services() {
           <div className="relative z-10">
             <p className="border-b border-line pb-4 font-display text-[1.2rem] font-bold tracking-[-0.015em] text-ink">{activeService.name}</p>
 
-            <div className="relative mt-4">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={activeService.id}
-                  initial={still ? false : { opacity: 0.5, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={still ? { opacity: 0 } : { opacity: 0.25, transition: { duration: 0.08 } }}
-                  transition={still ? { duration: 0.01 } : { duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                >
-                  <ServicePreview service={activeService} still={still} />
-                </motion.div>
-              </AnimatePresence>
+            {/* all of them in one cell, so the panel is always as tall as the tallest and nothing below or beside it moves */}
+            <div className="mt-4 grid">
+              {services.map((s) => {
+                const on = s.id === activeId;
+                return (
+                  <div key={s.id} inert={!on} className={cn("col-start-1 row-start-1", !on && "invisible")}>
+                    <ServicePreview service={s} still={still} play={on} />
+                  </div>
+                );
+              })}
             </div>
           </div>
         </Spotlight>
@@ -273,9 +277,26 @@ const sampleNotes: Record<string, string> = {
   seo: "What we set up. Your position in search depends on your area and competition.",
 };
 
-function ServicePreview({ service, still }: { service: Service; still: boolean }) {
+// Each time a service is opened its picture puts itself together, piece by piece ([data-piece], in page order).
+function ServicePreview({ service, still, play }: { service: Service; still: boolean; play: boolean }) {
+  const ref = useRef<HTMLElement>(null);
+  useGSAP(
+    () => {
+      if (!play || still || !ref.current?.offsetParent) return;
+      gsap.from("[data-piece]", {
+        opacity: 0,
+        y: 14,
+        duration: 0.45,
+        ease: "power3.out",
+        stagger: 0.07,
+        delay: 0.06,
+        scrollTrigger: { trigger: ref.current, start: "top 88%", once: true },
+      });
+    },
+    { scope: ref, dependencies: [play, still], revertOnUpdate: true },
+  );
   return (
-    <figure>
+    <figure ref={ref}>
       <SampleNote>{sampleNotes[service.id]}</SampleNote>
       <Picture service={service} still={still} />
     </figure>
@@ -307,7 +328,7 @@ function WebsitesPreview({ still }: { still: boolean }) {
 
   return (
     <div className="rounded-inner bg-bg p-4 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div data-piece className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex rounded-full border border-line-strong bg-raised p-1">
           {(["desktop", "phone"] as const).map((mode) => {
             const on = device === mode;
@@ -318,14 +339,14 @@ function WebsitesPreview({ still }: { still: boolean }) {
                 aria-pressed={on}
                 onClick={() => setDevice(mode)}
                 className={cn(
-                  "relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.82rem] transition-colors lg:min-h-9",
+                  "relative inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[0.82rem] transition lg:min-h-9",
                   on ? "font-medium text-ink" : "text-ink-soft hover:text-ink",
                 )}
               >
                 {on ? (
                   <motion.span
                     layoutId={`${uid}-device`}
-                    transition={still ? { duration: 0.01 } : { type: "spring", stiffness: 400, damping: 32 }}
+                    transition={still ? { duration: 0.01 } : PILL}
                     className="absolute inset-0 rounded-full bg-champagne"
                   />
                 ) : null}
@@ -338,7 +359,7 @@ function WebsitesPreview({ still }: { still: boolean }) {
         <button
           type="button"
           onClick={() => setEdited((v) => !v)}
-          className="min-h-11 cursor-pointer rounded-full border border-champagne bg-champagne-wash px-3.5 text-[0.82rem] font-medium text-ink transition-colors hover:bg-champagne/40 lg:min-h-9"
+          className="min-h-11 cursor-pointer rounded-full border border-champagne bg-champagne-wash px-3.5 text-[0.82rem] font-medium text-ink transition hover:bg-champagne/40 lg:min-h-9"
         >
           {edited ? "Reset offer" : "Edit offer yourself"}
         </button>
@@ -353,16 +374,17 @@ function WebsitesPreview({ still }: { still: boolean }) {
             device === "phone" ? "w-[15.5rem]" : "w-full",
           )}
         >
-          <div className="flex items-center gap-1.5 border-b border-line bg-surface/80 px-3 py-2">
+          <div data-piece className="flex items-center gap-1.5 border-b border-line bg-surface/80 px-3 py-2">
             <span className="size-2 rounded-full bg-line-strong" />
             <span className="size-2 rounded-full bg-line-strong" />
             <span className="ml-1 truncate font-mono text-[0.72rem] text-slate">yourbusiness.in</span>
           </div>
           <div className="p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-[0.95rem] font-bold text-ink">Kaveri Textiles</span>
+            <div data-piece className="flex items-center justify-between gap-2">
+              <span data-piece className="font-display text-[0.95rem] font-bold text-ink">Kaveri Textiles</span>
               <span className="rounded-full bg-champagne px-2.5 py-0.5 text-[0.75rem] font-medium text-ink">Call now</span>
             </div>
+            <div data-piece>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={edited ? "sale" : "regular"}
@@ -383,7 +405,8 @@ function WebsitesPreview({ still }: { still: boolean }) {
                 </p>
               </motion.div>
             </AnimatePresence>
-            <div className={cn("mt-3 grid gap-2 border-t border-line pt-3", device === "phone" ? "grid-cols-1" : "grid-cols-2")}>
+            </div>
+            <div data-piece className={cn("mt-3 grid gap-2 border-t border-line pt-3", device === "phone" ? "grid-cols-1" : "grid-cols-2")}>
               <div className="rounded-[8px] bg-bg px-3 py-2 text-[0.8rem] text-ink">
                 <span className="block font-medium">Silk sarees</span>
                 <span className="text-slate tabular">{edited ? "From ₹2,400" : "From ₹3,000"}</span>
@@ -406,19 +429,19 @@ function AppsPreview({ still }: { still: boolean }) {
 
   return (
     <div className="rounded-inner bg-bg p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[0.88rem] font-medium text-ink">One tap updates the customer and the stock</p>
+      <div data-piece className="flex items-center justify-between gap-2">
+        <p data-piece className="text-[0.88rem] font-medium text-ink">One tap updates the customer and the stock</p>
         <button
           type="button"
           onClick={() => setPacked((v) => !v)}
-          className="min-h-11 shrink-0 cursor-pointer rounded-full bg-champagne px-3.5 text-[0.82rem] font-medium text-ink transition-colors hover:bg-champagne-hover lg:min-h-9"
+          className="min-h-11 shrink-0 cursor-pointer rounded-full bg-champagne px-3.5 text-[0.82rem] font-medium text-ink transition hover:bg-champagne-hover lg:min-h-9"
         >
           {packed ? "Reset order" : "Mark order ready"}
         </button>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-inner bg-raised p-3.5">
+        <div data-piece className="rounded-inner bg-raised p-3.5">
           <div className="flex items-center justify-between text-[0.78rem] text-slate">
             <span>Customer phone app</span>
             <Smartphone className="size-3.5 text-champagne-ink" />
@@ -427,7 +450,7 @@ function AppsPreview({ still }: { still: boolean }) {
           <div className="mt-3 flex items-center gap-2">
             <span
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.78rem] font-medium transition-colors duration-300",
+                "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.78rem] font-medium transition duration-300",
                 packed ? "bg-champagne text-ink" : "bg-surface text-ink-soft",
               )}
             >
@@ -437,7 +460,7 @@ function AppsPreview({ still }: { still: boolean }) {
           </div>
         </div>
 
-        <div className="rounded-inner bg-raised p-3.5">
+        <div data-piece className="rounded-inner bg-raised p-3.5">
           <div className="flex items-center justify-between text-[0.78rem] text-slate">
             <span>Staff stock screen</span>
             <span className="tabular font-medium text-champagne-ink">Live sync</span>
@@ -507,11 +530,12 @@ function AiBeamPreview({ still }: { still: boolean }) {
             return (
               <button
                 key={flow.id}
+                data-piece
                 type="button"
                 aria-pressed={on}
                 onClick={() => setSelected(idx)}
                 className={cn(
-                  "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-inner border px-3 py-2 text-left text-[0.85rem] transition-colors",
+                  "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-inner border px-3 py-2 text-left text-[0.85rem] transition",
                   on ? "border-champagne bg-champagne-wash font-medium text-ink" : "border-line bg-raised text-ink-soft hover:border-line-strong hover:text-ink",
                 )}
               >
@@ -523,7 +547,7 @@ function AiBeamPreview({ still }: { still: boolean }) {
         </div>
 
         {/* Animated SVG beams + central AI core */}
-        <div className="relative flex flex-col items-center justify-center py-2">
+        <div data-piece className="relative flex flex-col items-center justify-center py-2">
           <svg viewBox="0 0 120 90" className="hidden h-20 w-28 overflow-visible sm:block" aria-hidden="true">
             {[16, 45, 74].map((y, idx) => {
               const active = idx === selected;
@@ -541,7 +565,7 @@ function AiBeamPreview({ still }: { still: boolean }) {
                       strokeLinecap="round"
                       initial={still ? false : { pathLength: 0, opacity: 0.9 }}
                       animate={{ pathLength: 1, opacity: 1 }}
-                      transition={still ? { duration: 0.01 } : { duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                      transition={still ? { duration: 0.01 } : { duration: 0.65, ease: EASE }}
                     />
                   ) : null}
                 </g>
@@ -555,6 +579,7 @@ function AiBeamPreview({ still }: { still: boolean }) {
         </div>
 
         {/* Live AI Output */}
+        <div data-piece>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current.id}
@@ -569,6 +594,7 @@ function AiBeamPreview({ still }: { still: boolean }) {
             <p className="mt-1 text-[0.83rem] leading-snug text-ink-soft">{current.outputBody}</p>
           </motion.div>
         </AnimatePresence>
+        </div>
       </div>
     </div>
   );
@@ -581,7 +607,7 @@ function DesignPreview({ still }: { still: boolean }) {
 
   return (
     <div className="rounded-inner bg-bg p-4 sm:p-5">
-      <div className="flex flex-wrap gap-1.5">
+      <div data-piece className="flex flex-wrap gap-1.5">
         {(
           [
             { id: "card", label: "Visiting card" },
@@ -597,14 +623,14 @@ function DesignPreview({ still }: { still: boolean }) {
               aria-pressed={on}
               onClick={() => setMedium(tab.id)}
               className={cn(
-                "relative min-h-11 cursor-pointer rounded-full border px-3.5 text-[0.82rem] transition-colors lg:min-h-9",
+                "relative min-h-11 cursor-pointer rounded-full border px-3.5 text-[0.82rem] transition lg:min-h-9",
                 on ? "border-champagne font-medium text-ink" : "border-line-strong bg-raised text-ink-soft hover:text-ink",
               )}
             >
               {on ? (
                 <motion.span
                   layoutId={`${uid}-medium`}
-                  transition={still ? { duration: 0.01 } : { type: "spring", stiffness: 380, damping: 32 }}
+                  transition={still ? { duration: 0.01 } : PILL}
                   className="absolute inset-0 rounded-full bg-champagne-wash"
                 />
               ) : null}
@@ -614,7 +640,7 @@ function DesignPreview({ still }: { still: boolean }) {
         })}
       </div>
 
-      <div className="mt-4">
+      <div data-piece className="mt-4">
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={medium}
@@ -658,7 +684,7 @@ function SeoPreview({ still }: { still: boolean }) {
 
   return (
     <div className="rounded-inner bg-bg p-4 sm:p-5">
-      <div className="inline-flex rounded-full border border-line-strong bg-raised p-1">
+      <div data-piece className="inline-flex rounded-full border border-line-strong bg-raised p-1">
         {[false, true].map((after) => {
           const on = done === after;
           return (
@@ -668,14 +694,14 @@ function SeoPreview({ still }: { still: boolean }) {
               aria-pressed={on}
               onClick={() => setDone(after)}
               className={cn(
-                "relative min-h-11 cursor-pointer rounded-full px-4 text-[0.82rem] transition-colors lg:min-h-9",
+                "relative min-h-11 cursor-pointer rounded-full px-4 text-[0.82rem] transition lg:min-h-9",
                 on ? "font-medium text-ink" : "text-ink-soft hover:text-ink",
               )}
             >
               {on ? (
                 <motion.span
                   layoutId={`${uid}-seo`}
-                  transition={still ? { duration: 0.01 } : { type: "spring", stiffness: 400, damping: 32 }}
+                  transition={still ? { duration: 0.01 } : PILL}
                   className="absolute inset-0 rounded-full bg-champagne"
                 />
               ) : null}
@@ -691,7 +717,7 @@ function SeoPreview({ still }: { still: boolean }) {
             <span
               aria-hidden="true"
               className={cn(
-                "mt-0.5 grid size-5 place-items-center rounded-full border transition-colors duration-250",
+                "mt-0.5 grid size-5 place-items-center rounded-full border transition ",
                 done ? "border-champagne bg-champagne text-ink" : "border-line-strong bg-bg text-slate",
               )}
             >

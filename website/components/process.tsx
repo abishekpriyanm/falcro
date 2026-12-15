@@ -1,17 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useRef, useState } from "react";
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+import { AnimatePresence, motion, useMotionValue, useSpring } from "motion/react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
 import Spotlight from "./spotlight";
 
+gsap.registerPlugin(useGSAP, ScrollTrigger);
+
 type Step = { name: string; body: string };
 
 /*
   The six steps on one gold wave. Every step starts visible (never trapped at opacity: 0);
-  hovering, clicking or focusing any node slides the active bronze marker along the wave and highlights its detail.
+  the wave fills with gold as the reader scrolls, and pointing at or choosing a step moves it there.
 */
 
 const W = 1200;
@@ -20,7 +25,7 @@ const HIGH = 22;
 const LOW = 62;
 
 const NODE =
-  "grid size-9 place-items-center rounded-full border font-medium tabular transition-[background-color,border-color,color,transform,box-shadow] duration-250 ease-out-quart";
+  "grid size-9 place-items-center rounded-full border font-medium tabular transition-[background-color,border-color,color,transform,box-shadow] ease-out-quart";
 
 function wave() {
   const xs = Array.from({ length: 6 }, (_, i) => ((i + 0.5) / 6) * W);
@@ -39,18 +44,44 @@ const PROGRESS_TARGETS = [0.1, 0.27, 0.44, 0.61, 0.78, 1];
 
 export default function Process({ steps }: { steps: Step[] }) {
   const [active, setActive] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  // how much of the wave is gold: the scroll fills it, and choosing a step moves it there
+  const fill = useMotionValue(PROGRESS_TARGETS[0]);
+  const soft = useSpring(fill, { stiffness: 140, damping: 26 });
   const still = useStill();
   const current = steps[active] ?? steps[0];
 
-  const move = (dir: -1 | 1) => {
-    setActive((i) => (i + dir + steps.length) % steps.length);
+  const pick = (i: number) => {
+    setActive(i);
+    fill.set(PROGRESS_TARGETS[i] ?? 1);
   };
+  const move = (dir: -1 | 1) => pick((active + dir + steps.length) % steps.length);
+
+  useGSAP(
+    () => {
+      const mm = gsap.matchMedia();
+      const follow = (trigger: string, start: string, end: string) =>
+        ScrollTrigger.create({
+          trigger,
+          start,
+          end,
+          onUpdate: ({ progress }) => {
+            const at = PROGRESS_TARGETS[0] + progress * (1 - PROGRESS_TARGETS[0]);
+            fill.set(at);
+            setActive(Math.max(0, PROGRESS_TARGETS.findLastIndex((t) => t <= at + 0.015)));
+          },
+        });
+      mm.add("(min-width: 1024px) and (prefers-reduced-motion: no-preference)", () => void follow("[data-wave]", "top 82%", "top 26%"));
+      mm.add("(max-width: 1023px) and (prefers-reduced-motion: no-preference)", () => void follow("[data-steps]", "top 68%", "bottom 62%"));
+    },
+    { scope: root },
+  );
 
   return (
-    <>
+    <div ref={root}>
       {/* desktop */}
       <div className="relative hidden pt-4 lg:block">
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[90px] w-full overflow-visible" aria-hidden="true">
+        <svg data-wave viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[90px] w-full overflow-visible" aria-hidden="true">
           <defs>
             <linearGradient id="wave-gold-track" x1="0" x2="1" y1="0" y2="0">
               <stop offset="0" stopColor="#c68b40" stopOpacity="0" />
@@ -73,9 +104,7 @@ export default function Process({ steps }: { steps: Step[] }) {
             strokeWidth="2.75"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
-            initial={false}
-            animate={{ pathLength: PROGRESS_TARGETS[active] ?? 1 }}
-            transition={still ? { duration: 0.01 } : { duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            style={{ pathLength: still ? fill : soft }}
           />
         </svg>
 
@@ -88,8 +117,11 @@ export default function Process({ steps }: { steps: Step[] }) {
                 <button
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => setActive(i)}
-                  onMouseEnter={() => setActive(i)}
+                  onClick={() => pick(i)}
+                  // only a real movement: the page scrolling under a resting pointer must not choose a step
+                  onMouseMove={(e) => {
+                    if (i !== active && (e.movementX || e.movementY)) pick(i);
+                  }}
                   className="group relative flex w-full cursor-pointer flex-col items-center rounded-inner px-1 py-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 >
                   {/* the node sits on the wave above its label */}
@@ -110,7 +142,7 @@ export default function Process({ steps }: { steps: Step[] }) {
                   </span>
                   <h3
                     className={cn(
-                      "mt-5 text-[1.15rem] leading-snug whitespace-nowrap transition-colors",
+                      "mt-5 text-[1.15rem] leading-snug whitespace-nowrap transition",
                       selected ? "text-ink" : "text-ink-soft group-hover:text-ink",
                     )}
                   >
@@ -148,7 +180,7 @@ export default function Process({ steps }: { steps: Step[] }) {
                 type="button"
                 onClick={() => move(-1)}
                 aria-label="Previous step"
-                className="grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong bg-bg text-ink transition-colors hover:border-champagne hover:bg-champagne-wash"
+                className="grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong bg-bg text-ink transition hover:border-champagne hover:bg-champagne-wash"
               >
                 <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
@@ -156,7 +188,7 @@ export default function Process({ steps }: { steps: Step[] }) {
                 type="button"
                 onClick={() => move(1)}
                 aria-label="Next step"
-                className="grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong bg-bg text-ink transition-colors hover:border-champagne hover:bg-champagne-wash"
+                className="grid size-10 cursor-pointer place-items-center rounded-full border border-line-strong bg-bg text-ink transition hover:border-champagne hover:bg-champagne-wash"
               >
                 <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
               </button>
@@ -166,13 +198,11 @@ export default function Process({ steps }: { steps: Step[] }) {
       </div>
 
       {/* below 1024px */}
-      <ol className="relative grid gap-6 pl-[3.25rem] lg:hidden">
+      <ol data-steps className="relative grid gap-6 pl-[3.25rem] lg:hidden">
         <span aria-hidden className="absolute top-2 bottom-2 left-[18px] w-px bg-champagne/30" />
         <motion.span
           aria-hidden
-          initial={false}
-          animate={{ scaleY: (active + 1) / steps.length }}
-          transition={still ? { duration: 0.01 } : { duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+          style={{ scaleY: still ? fill : soft }}
           className="absolute top-2 bottom-2 left-[18px] w-[2px] origin-top bg-champagne"
         />
         {steps.map((s, i) => {
@@ -183,9 +213,9 @@ export default function Process({ steps }: { steps: Step[] }) {
               <button
                 type="button"
                 aria-pressed={selected}
-                onClick={() => setActive(i)}
+                onClick={() => pick(i)}
                 className={cn(
-                  "block w-full cursor-pointer rounded-inner px-3.5 py-2.5 text-left transition-[background-color,box-shadow] duration-250 ease-out-quart",
+                  "block w-full cursor-pointer rounded-inner px-3.5 py-2.5 text-left transition-[background-color,box-shadow] ease-out-quart",
                   selected ? "bg-raised shadow-soft" : "hover:bg-raised/60",
                 )}
               >
@@ -213,6 +243,6 @@ export default function Process({ steps }: { steps: Step[] }) {
           );
         })}
       </ol>
-    </>
+    </div>
   );
 }

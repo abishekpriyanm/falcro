@@ -10,6 +10,7 @@ import { company, facts, hero, nav, nextSteps, projects, services, steps } from 
 import Nav, { Logo } from "@/components/nav";
 import Process from "@/components/process";
 import QuoteForm from "@/components/quote-form";
+import QuoteFrame from "@/components/quote-frame";
 import HeroStage from "@/components/hero-stage";
 import MobiusStage from "@/components/mobius-stage";
 import Intro from "@/components/intro";
@@ -167,6 +168,7 @@ export default function Home() {
                 <p className="mt-4 max-w-[38ch] text-[1.08rem] text-ink-soft">A few lines are enough. We will ask about the rest when we talk.</p>
               </div>
               <Spotlight id="quote-form" className="rounded-card border border-line bg-raised p-5 shadow-soft sm:p-10 lg:col-span-7 lg:col-start-6 lg:row-span-2 lg:row-start-1">
+                <QuoteFrame />
                 <QuoteForm />
               </Spotlight>
               <div className="mt-4 lg:col-span-5 lg:mt-0">

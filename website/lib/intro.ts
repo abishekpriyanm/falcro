@@ -12,10 +12,10 @@ export const ringIntro: {
   redraw: (() => void) | null;
 } = { k: 1, alpha: 1, logo: null, hero: null, redraw: null };
 
-// Runs in <head>, before anything is painted. The opening plays once per visit (a browser tab), only when the page opens
-// at its top, and never for someone whose device asks for less motion. If the page's own script has not taken over after
+// Runs in <head>, before anything is painted. The opening plays once per visit (a browser tab), only when the home page
+// opens at its top, and never for someone whose device asks for less motion. If the page's own script has not taken over after
 // 4 seconds (a very slow connection), the cover goes away by itself.
-export const INTRO_SCRIPT = `try{var d=document.documentElement,c=d.classList,s=sessionStorage;if(s.getItem("falcro-intro"))c.add("intro-seen");else{s.setItem("falcro-intro","1");if(!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches){c.add("intro-on","bird-away");performance.mark("falcro-intro");(new Image).src="/intro/bird.webp";setTimeout(function(){if(!c.contains("intro-live"))c.remove("intro-on","bird-away")},4000)}}}catch(e){}`;
+export const INTRO_SCRIPT = `try{if(location.pathname==="/"){var d=document.documentElement,c=d.classList,s=sessionStorage;if(s.getItem("falcro-intro"))c.add("intro-seen");else{s.setItem("falcro-intro","1");if(!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches){c.add("intro-on","bird-away");performance.mark("falcro-intro");(new Image).src="/intro/bird.webp";setTimeout(function(){if(!c.contains("intro-live"))c.remove("intro-on","bird-away")},4000)}}}}catch(e){}`;
 
 export type Key = { t: number; x: number; y: number; size: number; yaw: number; climb: number; roll: number; tilt: number };
 

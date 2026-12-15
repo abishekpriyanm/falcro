@@ -6,6 +6,7 @@ import { ArrowRight, Phone } from "lucide-react";
 import { company } from "@/lib/content";
 import { scrollToId } from "@/lib/scroll";
 import { Button } from "./ui/button";
+import { EASE } from "@/lib/motion";
 
 /*
   A call and quote bar for phones only. It shows once the hero has scrolled away, and steps aside while the quote
@@ -37,7 +38,7 @@ export default function MobileBar() {
       inert={!show}
       initial={false}
       animate={{ y: show ? 0 : 24, opacity: show ? 1 : 0 }}
-      transition={reduce ? { duration: 0.01 } : { duration: 0.28, ease: [0.25, 1, 0.5, 1] }}
+      transition={reduce ? { duration: 0.01 } : { duration: 0.28, ease: EASE }}
       style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))", pointerEvents: show ? "auto" : "none" }}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg px-4 pt-3 max-[359px]:px-3 shadow-[0_-10px_30px_-18px_rgb(22_24_27/0.25)] sm:hidden"
     >

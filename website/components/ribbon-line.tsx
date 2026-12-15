@@ -137,6 +137,7 @@ export default function RibbonLine({ children }: { children: ReactNode }) {
       const box = el.getBoundingClientRect();
       const groups: Record<string, Point[]> = {};
       el.querySelectorAll<HTMLElement>("[data-ribbon]").forEach((m) => {
+        if (!m.getClientRects().length) return; // in a part that is not shown
         const r = m.getBoundingClientRect();
         const half = (v: number) => Math.round(v * 2) / 2;
         (groups[m.dataset.ribbon!] ??= []).push({ x: half(r.left - box.left), y: half(r.top - box.top) });

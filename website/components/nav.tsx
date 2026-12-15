@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { scrollToId } from "@/lib/scroll";
 import { Button } from "./ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "./ui/sheet";
+import { EASE, PILL } from "@/lib/motion";
 
 const serviceIcons: Record<string, LucideIcon> = {
   websites: AppWindow,
@@ -29,8 +30,6 @@ const serviceIcons: Record<string, LucideIcon> = {
   ai: Sparkles,
   seo: MapPinned,
 };
-
-const PANEL_EASE = [0.25, 1, 0.5, 1] as const;
 
 // `home` marks the menu's own logo, the one the bird flies to: while it is away only the ring is there (globals.css).
 export function Logo({ className, as = "a", home = false }: { className?: string; as?: "a" | "span"; home?: boolean }) {
@@ -74,6 +73,7 @@ export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [here, setHere] = useState(""); // the section being read, if it is in the menu
 
   const reduce = useReducedMotion();
   const panelId = useId();
@@ -134,7 +134,13 @@ export default function Nav() {
   };
 
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 12);
+    // Page order. The last two are not in the menu, but reading them must end the mark on the one before.
+    const ids = [...nav.map((n) => n.href), "#faq", "#quote"];
+    const on = () => {
+      setScrolled(window.scrollY > 12);
+      const line = window.innerHeight * 0.4;
+      setHere(ids.filter((id) => (document.querySelector(id)?.getBoundingClientRect().top ?? Infinity) <= line).pop() ?? "");
+    };
     on();
     window.addEventListener("scroll", on, { passive: true });
     return () => window.removeEventListener("scroll", on);
@@ -185,11 +191,11 @@ export default function Nav() {
             initial={{ opacity: 0 }}
             animate={{
               opacity: 1,
-              transition: reduce ? { duration: 0.01 } : { duration: 0.22, ease: PANEL_EASE },
+              transition: reduce ? { duration: 0.01 } : { duration: 0.22, ease: EASE },
             }}
             exit={{
               opacity: 0,
-              transition: reduce ? { duration: 0.01 } : { duration: 0.14, ease: PANEL_EASE },
+              transition: reduce ? { duration: 0.01 } : { duration: 0.14, ease: EASE },
             }}
             className="fixed inset-0 top-[72px] z-30 hidden bg-ink/[0.04] lg:block"
           />
@@ -236,6 +242,7 @@ export default function Nav() {
                         type="button"
                         aria-expanded={panelOpen}
                         aria-controls={panelId}
+                        aria-current={here === n.href ? "true" : undefined}
                         onClick={() => {
                           clearTimers();
                           focusFirstOnOpenRef.current = false;
@@ -256,24 +263,24 @@ export default function Nav() {
                         onMouseEnter={() => setHovered(n.href)}
                         onFocus={() => setHovered(n.href)}
                         className={cn(
-                          "relative flex items-center gap-1 px-3.5 py-2 text-[0.94rem] transition-colors duration-200 hover:text-ink",
-                          panelOpen ? "text-ink" : "text-ink-soft",
+                          "relative flex items-center gap-1 px-2 py-2 text-[0.94rem] whitespace-nowrap transition hover:text-ink xl:px-3.5",
+                          panelOpen || here === n.href ? "text-ink" : "text-ink-soft",
                         )}
                       >
                         {n.label}
                         <ChevronDown
                           className={cn(
-                            "size-3.5 transition-transform duration-200 ease-out-quart",
+                            "size-3.5 transition-transform ease-out-quart",
                             panelOpen && "rotate-180",
                           )}
                           strokeWidth={1.75}
                           aria-hidden="true"
                         />
-                        {hovered === n.href && (
+                        {(hovered ?? here) === n.href && (
                           <motion.span
                             layoutId="nav-underline"
-                            className="absolute inset-x-3.5 bottom-1 h-px bg-champagne"
-                            transition={reduce ? { duration: 0.01 } : { type: "spring", stiffness: 420, damping: 34 }}
+                            className="absolute inset-x-2 bottom-1 h-px bg-champagne xl:inset-x-3.5"
+                            transition={reduce ? { duration: 0.01 } : PILL}
                           />
                         )}
                       </button>
@@ -286,12 +293,12 @@ export default function Nav() {
                             animate={{
                               opacity: 1,
                               y: 0,
-                              transition: reduce ? { duration: 0.01 } : { duration: 0.22, ease: PANEL_EASE },
+                              transition: reduce ? { duration: 0.01 } : { duration: 0.22, ease: EASE },
                             }}
                             exit={
                               reduce
                                 ? { opacity: 0, transition: { duration: 0.01 } }
-                                : { opacity: 0, y: -6, transition: { duration: 0.14, ease: PANEL_EASE } }
+                                : { opacity: 0, y: -6, transition: { duration: 0.14, ease: EASE } }
                             }
                             className="absolute inset-x-0 top-[72px] z-50 before:absolute before:inset-x-0 before:-top-5 before:h-5 before:content-['']"
                           >
@@ -318,13 +325,13 @@ export default function Nav() {
                                               closeImmediate();
                                               scrollToId(`svc-${s.id}`);
                                             }}
-                                            className="group/row flex min-h-[64px] items-center gap-3.5 rounded-inner px-3 py-3 transition-colors duration-200 hover:bg-surface"
+                                            className="group/row flex min-h-[64px] items-center gap-3.5 rounded-inner px-3 py-3 transition hover:bg-surface"
                                           >
                                             <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line-strong bg-bg">
                                               <Icon className="size-[18px] text-ink" strokeWidth={1.5} aria-hidden="true" />
                                             </span>
                                             <span className="min-w-0 flex-1">
-                                              <span className="block text-[0.95rem] font-medium leading-snug text-ink transition-colors duration-200 group-hover/row:text-champagne-ink">
+                                              <span className="block text-[0.95rem] font-medium leading-snug text-ink transition group-hover/row:text-champagne-ink">
                                                 {s.name}
                                               </span>
                                               <span className="mt-0.5 block text-sm leading-snug text-slate">
@@ -332,7 +339,7 @@ export default function Nav() {
                                               </span>
                                             </span>
                                             <ArrowUpRight
-                                              className="size-3.5 shrink-0 text-champagne-ink opacity-0 transition-[opacity,transform] duration-200 ease-out-quart group-hover/row:translate-x-0.5 group-hover/row:-translate-y-0.5 group-hover/row:opacity-100 group-focus-visible/row:opacity-100"
+                                              className="size-3.5 shrink-0 text-champagne-ink opacity-0 transition-[opacity,transform] ease-out-quart group-hover/row:translate-x-0.5 group-hover/row:-translate-y-0.5 group-hover/row:opacity-100 group-focus-visible/row:opacity-100"
                                               strokeWidth={1.75}
                                               aria-hidden="true"
                                             />
@@ -381,16 +388,18 @@ export default function Nav() {
                   <li key={n.href}>
                     <a
                       href={n.href}
+                      aria-current={here === n.href ? "true" : undefined}
                       onMouseEnter={() => setHovered(n.href)}
                       onFocus={() => setHovered(n.href)}
-                      className="relative block px-3 py-2 text-[0.94rem] whitespace-nowrap xl:px-3.5 text-ink-soft transition-colors duration-200 hover:text-ink"
+                      onBlur={() => setHovered(null)}
+                      className={cn("relative block px-2 py-2 text-[0.94rem] whitespace-nowrap transition hover:text-ink xl:px-3.5", here === n.href ? "text-ink" : "text-ink-soft")}
                     >
                       {n.label}
-                      {hovered === n.href && (
+                      {(hovered ?? here) === n.href && (
                         <motion.span
                           layoutId="nav-underline"
-                          className="absolute inset-x-3.5 bottom-1 h-px bg-champagne"
-                          transition={reduce ? { duration: 0.01 } : { type: "spring", stiffness: 420, damping: 34 }}
+                          className="absolute inset-x-2 bottom-1 h-px bg-champagne xl:inset-x-3.5"
+                          transition={reduce ? { duration: 0.01 } : PILL}
                         />
                       )}
                     </a>
@@ -401,7 +410,7 @@ export default function Nav() {
           </nav>
 
           <div className="hidden items-center gap-2.5 sm:ml-auto md:flex lg:ml-0">
-            <Button asChild variant="secondary" size="sm" className="hidden h-11 px-5 lg:inline-flex">
+            <Button asChild variant="secondary" size="sm" className="hidden h-11 px-4 lg:inline-flex xl:px-5">
               <a href={`tel:${company.phone.replace(/\s+/g, "")}`}>
                 <Phone className="size-4" strokeWidth={1.75} aria-hidden />
                 Call us
@@ -446,15 +455,16 @@ export default function Nav() {
                       key={n.href}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.06 + i * 0.05, duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+                      transition={{ delay: 0.06 + i * 0.05, duration: 0.5, ease: EASE }}
                       className="border-b border-line"
                     >
                       <a
                         href={n.href}
                         onClick={(e) => go(e, n.href.slice(1))}
+                        aria-current={here === n.href ? "true" : undefined}
                         className="flex items-center justify-between py-5 font-display text-[1.5rem] font-semibold tracking-[-0.02em] text-ink"
                       >
-                        {n.label}
+                        <span className={here === n.href ? "underline decoration-champagne decoration-2 underline-offset-[0.3em]" : ""}>{n.label}</span>
                         <ArrowRight className="size-5 text-champagne-ink" strokeWidth={1.5} aria-hidden />
                       </a>
                     </motion.li>

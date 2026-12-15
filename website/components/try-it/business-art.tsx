@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import type { BusinessId } from "@/lib/demo";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
+import { EASE } from "@/lib/motion";
 
 /*
   Flat, architectural ink-bronze-cream drawings for each business type:
@@ -400,7 +401,7 @@ export function Sign({ id, name }: { id: BusinessId; name: string }) {
         key={`roof-${id}`}
         initial={from}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.22, ease: EASE }}
       >
         <SignRoof id={id} />
       </motion.div>
@@ -408,7 +409,7 @@ export function Sign({ id, name }: { id: BusinessId; name: string }) {
       <div className="px-2.5 py-1.5 sm:px-5 sm:py-2">
         <div
           className={cn(
-            "relative mx-auto flex min-h-[40px] max-w-[34rem] items-center justify-center rounded-[8px] px-3 py-1.5 text-center transition-colors duration-200 sm:min-h-[44px] sm:px-5 sm:py-2",
+            "relative mx-auto flex min-h-[40px] max-w-[34rem] items-center justify-center rounded-[8px] px-3 py-1.5 text-center transition sm:min-h-[44px] sm:px-5 sm:py-2",
             boardStyles[id],
           )}
         >
@@ -430,7 +431,7 @@ export function Sign({ id, name }: { id: BusinessId; name: string }) {
         key={`lower-${id}`}
         initial={from}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.22, ease: EASE }}
       >
         <SignLower id={id} />
       </motion.div>

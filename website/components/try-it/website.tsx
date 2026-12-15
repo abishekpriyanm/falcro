@@ -17,7 +17,7 @@ import { SampleNote, StageHead } from "./stage-head";
 
 const DOUBLE_CLICK = 500; // ms
 const MAIN_BUTTON =
-  "h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-champagne px-4 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_10px_24px_-14px_rgb(138_95_36/0.65)] transition-[background-color,box-shadow,transform] duration-200 hover:bg-champagne-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink";
+  "h-[58px] w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-champagne px-4 text-[15px] font-medium text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_10px_24px_-14px_rgb(138_95_36/0.65)] transition-[background-color,box-shadow,transform] hover:bg-champagne-hover active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink";
 
 export default function Website({
   b,
@@ -141,7 +141,7 @@ export default function Website({
                         />
                         <span
                           className={cn(
-                            "flex min-h-12 items-center justify-between gap-3 rounded-inner px-3.5 py-2.5 transition-colors duration-150",
+                            "flex min-h-12 items-center justify-between gap-3 rounded-inner px-3.5 py-2.5 transition ",
                             "peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink",
                             checked
                               ? "bg-champagne-wash font-medium text-ink ring-1 ring-champagne"
@@ -153,7 +153,7 @@ export default function Website({
                             <span
                               aria-hidden="true"
                               className={cn(
-                                "grid size-5 shrink-0 place-items-center rounded-full border transition-colors",
+                                "grid size-5 shrink-0 place-items-center rounded-full border transition",
                                 checked ? "border-champagne bg-champagne text-ink" : "border-line-strong bg-bg",
                               )}
                             >
@@ -209,7 +209,7 @@ export default function Website({
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="min-h-11 shrink-0 cursor-pointer rounded-inner px-2.5 text-[13.5px] font-medium text-ink underline decoration-champagne underline-offset-[0.3em] transition-colors hover:text-champagne-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+                      className="min-h-11 shrink-0 cursor-pointer rounded-inner px-2.5 text-[13.5px] font-medium text-ink underline decoration-champagne underline-offset-[0.3em] transition hover:text-champagne-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
                     >
                       Try again
                     </button>

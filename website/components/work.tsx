@@ -15,6 +15,7 @@ import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
 import Spotlight from "./spotlight";
 import { Button } from "./ui/button";
+import { PILL } from "@/lib/motion";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -60,7 +61,7 @@ function ProjectNames({ projects, active, onPick, className }: { projects: Proje
           onClick={() => onPick(i)}
           aria-current={i === active ? "true" : undefined}
           className={cn(
-            "relative min-h-11 cursor-pointer whitespace-nowrap transition-colors duration-200 ease-out-quart",
+            "relative min-h-11 cursor-pointer whitespace-nowrap transition ease-out-quart",
             i === active ? "font-medium text-ink" : "text-slate hover:text-ink",
           )}
         >
@@ -402,7 +403,7 @@ function ProjectCard({
       <Spotlight className="h-full rounded-card">
         <article
           className={cn(
-            "group relative flex h-full flex-col overflow-hidden rounded-card border bg-raised transition-[box-shadow,border-color] duration-400 ease-out-quart has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-ink",
+            "group relative flex h-full flex-col overflow-hidden rounded-card border bg-raised transition-[box-shadow,border-color] duration-300 ease-out-quart has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-3 has-[:focus-visible]:outline-ink",
             conveyor && isFront
               ? "border-[#d8a254]/90 shadow-[0_26px_52px_-16px_rgb(48_24_4/0.46),0_4px_12px_rgb(48_24_4/0.22),inset_0_1px_0_rgb(255_244_214/0.85)] hover:border-[#e4b66c]"
               : conveyor
@@ -486,13 +487,13 @@ function ProjectCard({
                 <button
                   type="button"
                   onClick={() => setViewAll((v) => !v)}
-                  className="hidden min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-raised px-4 text-[0.875rem] font-medium text-ink transition-colors hover:border-champagne hover:bg-champagne-wash sm:inline-flex"
+                  className="hidden min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-line-strong bg-raised px-4 text-[0.875rem] font-medium text-ink transition hover:border-champagne hover:bg-champagne-wash sm:inline-flex"
                 >
                   <Layers className="size-4 text-champagne-ink" strokeWidth={1.75} aria-hidden />
                   {viewAll ? "One at a time" : `All ${p.products.length}`}
                 </button>
               ) : null}
-              <Dialog.Close aria-label="Close" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised text-ink transition-colors hover:border-ink/40 hover:bg-surface">
+              <Dialog.Close aria-label="Close" className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised text-ink transition hover:border-ink/40 hover:bg-surface">
                 <X className="size-5" strokeWidth={1.75} aria-hidden />
               </Dialog.Close>
             </div>
@@ -518,7 +519,7 @@ function ProjectCard({
                       type="button"
                       onClick={() => setActiveIdx(idx)}
                       className={cn(
-                        "relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[0.875rem] transition-colors focus-visible:-outline-offset-2 md:min-h-9",
+                        "relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[0.875rem] transition focus-visible:-outline-offset-2 md:min-h-9",
                         selected ? "font-medium text-ink" : "text-ink-soft hover:text-ink",
                       )}
                     >
@@ -526,7 +527,7 @@ function ProjectCard({
                         <motion.span
                           layoutId={`work-tab-${p.customer}`}
                           aria-hidden="true"
-                          transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                          transition={PILL}
                           className="absolute inset-0 rounded-full border border-champagne bg-raised shadow-[0_1px_2px_rgb(60_40_10/0.06)]"
                         />
                       ) : selected ? (
@@ -579,7 +580,7 @@ function ProjectCard({
                         href={activeItem.link}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] font-medium text-ink transition-colors hover:border-champagne hover:bg-champagne-wash"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong bg-raised px-5 text-[0.95rem] font-medium text-ink transition hover:border-champagne hover:bg-champagne-wash"
                       >
                         Visit the website
                         <ArrowUpRight className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
@@ -591,7 +592,7 @@ function ProjectCard({
                           type="button"
                           onClick={() => step(-1)}
                           aria-label="Previous deliverable"
-                          className="grid size-11 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised text-ink transition-colors hover:border-champagne hover:bg-champagne-wash"
+                          className="grid size-11 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised text-ink transition hover:border-champagne hover:bg-champagne-wash"
                         >
                           <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden />
                         </button>
@@ -599,7 +600,7 @@ function ProjectCard({
                           type="button"
                           onClick={() => step(1)}
                           aria-label="Next deliverable"
-                          className="grid size-11 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised text-ink transition-colors hover:border-champagne hover:bg-champagne-wash"
+                          className="grid size-11 cursor-pointer place-items-center rounded-full border border-line-strong bg-raised text-ink transition hover:border-champagne hover:bg-champagne-wash"
                         >
                           <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
                         </button>
@@ -675,7 +676,7 @@ function Preview({ project: p, conveyor, phoneWrapRef }: { project: Project; con
         width={1600}
         height={1000}
         loading={conveyor ? "eager" : "lazy"}
-        className="absolute inset-0 size-full origin-[38%_20%] object-cover object-top transition-transform duration-500 ease-out-quart group-hover:scale-[1.02]"
+        className="absolute inset-0 size-full origin-[38%_20%] object-cover object-top transition-transform duration-300 ease-out-quart group-hover:scale-[1.02]"
       />
       {app ? (
         <div ref={phoneWrapRef} className="absolute top-[15%] right-[5%] aspect-[780/1688] w-[23.5%] will-change-transform">
@@ -752,7 +753,7 @@ function ProductRow({ item }: { item: Product }) {
             href={item.link}
             target="_blank"
             rel="noreferrer"
-            className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-medium text-ink underline decoration-champagne underline-offset-[0.3em] transition-colors hover:text-champagne-ink"
+            className="mt-2 inline-flex min-h-11 items-center gap-1.5 font-medium text-ink underline decoration-champagne underline-offset-[0.3em] transition hover:text-champagne-ink"
           >
             Visit the website
             <ArrowUpRight className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
