@@ -283,15 +283,20 @@ function ServicePreview({ service, still, play }: { service: Service; still: boo
   useGSAP(
     () => {
       if (!play || still || !ref.current?.offsetParent) return;
-      gsap.from("[data-piece]", {
-        opacity: 0,
-        y: 14,
-        duration: 0.45,
-        ease: "power3.out",
-        stagger: 0.07,
-        delay: 0.06,
-        scrollTrigger: { trigger: ref.current, start: "top 88%", once: true },
-      });
+      gsap.fromTo(
+        "[data-piece]",
+        { opacity: 0, y: 12 },
+        {
+          opacity: 1,
+          y: 0,
+          duration: 0.4,
+          ease: "power3.out",
+          stagger: 0.06,
+          delay: 0.04,
+          clearProps: "opacity,transform",
+          scrollTrigger: { trigger: ref.current, start: "top 92%", once: true },
+        },
+      );
     },
     { scope: ref, dependencies: [play, still], revertOnUpdate: true },
   );
@@ -518,83 +523,84 @@ const aiFlows = [
 function AiBeamPreview({ still }: { still: boolean }) {
   const [selected, setSelected] = useState(0);
   const current = aiFlows[selected];
+  const starts = [58, 180, 302];
 
   return (
     <div className="rounded-inner bg-bg p-4 sm:p-5">
-      <div className="grid gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-        {/* Input channels */}
-        <div className="grid gap-2">
-          {aiFlows.map((flow, idx) => {
-            const Icon = flow.icon;
-            const on = idx === selected;
+      {/* Input channels — full-width row on sm+ so labels stay readable and never cramp the output */}
+      <div data-piece className="grid gap-2 sm:grid-cols-3">
+        {aiFlows.map((flow, idx) => {
+          const Icon = flow.icon;
+          const on = idx === selected;
+          return (
+            <button
+              key={flow.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setSelected(idx)}
+              className={cn(
+                "flex min-h-11 cursor-pointer items-center gap-2 rounded-inner border px-3 py-2 text-left text-[0.82rem] leading-tight transition-[background-color,border-color,color,box-shadow] sm:justify-center sm:px-2 sm:text-center lg:min-h-10 xl:px-3 xl:text-[0.84rem]",
+                on
+                  ? "border-champagne bg-champagne-wash font-medium text-ink shadow-[0_1px_2px_rgb(60_40_10/0.06)]"
+                  : "border-line bg-raised text-ink-soft hover:border-line-strong hover:text-ink",
+              )}
+            >
+              <Icon className={cn("size-4 shrink-0", on ? "text-champagne-ink" : "text-slate")} strokeWidth={1.8} />
+              <span>{flow.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Animated convergence beams + central AI core */}
+      <div data-piece className="relative flex h-14 items-center justify-center sm:h-[72px]">
+        <svg viewBox="0 0 360 72" preserveAspectRatio="none" className="hidden size-full sm:block" aria-hidden="true">
+          {starts.map((x, idx) => {
+            const active = idx === selected;
+            const d = idx === 1 ? "M 180 0 L 180 72" : `M ${x} 0 C ${x} 28, 180 14, 180 40 L 180 72`;
             return (
-              <button
-                key={flow.id}
-                data-piece
-                type="button"
-                aria-pressed={on}
-                onClick={() => setSelected(idx)}
-                className={cn(
-                  "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-inner border px-3 py-2 text-left text-[0.85rem] transition",
-                  on ? "border-champagne bg-champagne-wash font-medium text-ink" : "border-line bg-raised text-ink-soft hover:border-line-strong hover:text-ink",
-                )}
-              >
-                <Icon className={cn("size-4 shrink-0", on ? "text-champagne-ink" : "text-slate")} strokeWidth={1.8} />
-                <span>{flow.label}</span>
-              </button>
+              <g key={x}>
+                <path d={d} fill="none" stroke="var(--color-line-strong)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+                {active ? (
+                  <motion.path
+                    key={`beam-${selected}`}
+                    d={d}
+                    fill="none"
+                    stroke="var(--color-champagne)"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                    initial={still ? false : { pathLength: 0, opacity: 0.9 }}
+                    animate={{ pathLength: 1, opacity: 1 }}
+                    transition={still ? { duration: 0.01 } : { duration: 0.55, ease: EASE }}
+                  />
+                ) : null}
+              </g>
             );
           })}
+        </svg>
+        <div aria-hidden="true" className="h-full w-px bg-line-strong sm:hidden" />
+        <div className="pointer-events-none absolute top-1/2 left-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-champagne bg-ink text-[#f3d9a4] shadow-soft sm:top-[55.5%]">
+          <Bot className="size-4" strokeWidth={1.85} aria-hidden />
         </div>
+      </div>
 
-        {/* Animated SVG beams + central AI core */}
-        <div data-piece className="relative flex flex-col items-center justify-center py-2">
-          <svg viewBox="0 0 120 90" className="hidden h-20 w-28 overflow-visible sm:block" aria-hidden="true">
-            {[16, 45, 74].map((y, idx) => {
-              const active = idx === selected;
-              const d = `M 0 ${y} C 42 ${y}, 32 45, 60 45 L 120 45`;
-              return (
-                <g key={y}>
-                  <path d={d} fill="none" stroke="var(--color-line-strong)" strokeWidth="1.5" />
-                  {active ? (
-                    <motion.path
-                      key={`beam-${selected}`}
-                      d={d}
-                      fill="none"
-                      stroke="var(--color-champagne)"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      initial={still ? false : { pathLength: 0, opacity: 0.9 }}
-                      animate={{ pathLength: 1, opacity: 1 }}
-                      transition={still ? { duration: 0.01 } : { duration: 0.65, ease: EASE }}
-                    />
-                  ) : null}
-                </g>
-              );
-            })}
-            <circle cx="60" cy="45" r="18" fill="var(--color-ink)" stroke="var(--color-champagne)" strokeWidth="2" />
-          </svg>
-          <div className="pointer-events-none grid size-9 place-items-center rounded-full bg-ink text-[#f3d9a4] sm:absolute sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
-            <Bot className="size-4" strokeWidth={1.85} aria-hidden />
-          </div>
-        </div>
-
-        {/* Live AI Output */}
-        <div data-piece>
+      {/* Full-width AI Output card */}
+      <div data-piece>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current.id}
-            initial={still ? false : { opacity: 0.3, x: 6 }}
-            animate={{ opacity: 1, x: 0 }}
+            initial={still ? false : { opacity: 0.35, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.22 }}
-            className="rounded-inner bg-raised p-3.5"
+            transition={{ duration: 0.2 }}
+            className="rounded-inner border border-line bg-raised p-4 sm:p-5"
           >
-            <p className="font-mono text-[0.72rem] text-slate">{current.input}</p>
-            <p className="mt-2 font-display text-[0.92rem] font-bold text-ink">{current.outputTitle}</p>
-            <p className="mt-1 text-[0.83rem] leading-snug text-ink-soft">{current.outputBody}</p>
+            <p className="font-mono text-[0.74rem] leading-snug text-slate">{current.input}</p>
+            <p className="mt-2.5 font-display text-[1.02rem] leading-snug font-bold text-ink">{current.outputTitle}</p>
+            <p className="mt-1.5 text-[0.88rem] leading-relaxed text-ink-soft">{current.outputBody}</p>
           </motion.div>
         </AnimatePresence>
-        </div>
       </div>
     </div>
   );

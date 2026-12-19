@@ -1,5 +1,10 @@
 import { glideTo, isGliding, stopGlide } from "./scroll.ts";
 
+// Each phone card occupies one sticky viewport, independent of browser toolbar changes.
+export function mobileBeltPosition(rect: Pick<DOMRect, "top" | "height">, count: number) {
+  return Math.max(0, Math.min(count - 1, -rect.top * count / Math.max(1, rect.height)));
+}
+
 // Our work on a wide screen: one scroll moves one project, and it always comes to rest in the middle.
 // The section is pinned for a while (components/work.tsx); in that stretch each project has its own resting place in the
 // page. A wheel, trackpad or key movement goes to the next one, however hard it was. Before the first project and after

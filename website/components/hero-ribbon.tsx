@@ -791,8 +791,7 @@ export default function HeroRibbon({
 
     const size = () => {
       const r = canvas.getBoundingClientRect();
-      // Cap DPR at 1.5 so Retina/HiDPI renders ~44% fewer pixels at silky 60-120fps with identical satin sheen
-      dpr = Math.min(window.devicePixelRatio || 1, detail);
+      dpr = Math.min(window.devicePixelRatio || 1, useWebGL && r.width < 768 ? 2 : detail);
       w = r.width;
       h = r.height;
       canvas.width = Math.max(1, Math.round(w * dpr));
@@ -871,6 +870,14 @@ export default function HeroRibbon({
       const ptrProx = reduce
         ? 0
         : pointer.active * (1 - m * 0.35) * Math.exp(-(pointer.ringDist * pointer.ringDist) / 0.22);
+
+      // The phone hero fades to opaque cream below the arch. Skip shading the covered pixels.
+      const cropHero = w < 640 && m === 0 && ringIntro.k >= 1;
+      if (cropHero) {
+        const height = Math.min(canvas.height, Math.ceil(Math.max(110, pose.centerY + 238) * dpr));
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(0, canvas.height - height, canvas.width, height);
+      }
 
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -962,6 +969,7 @@ export default function HeroRibbon({
       gl.uniform1f(uLoc.camTiltZ, camTiltZ);
       gl.uniform1f(uLoc.ambientS, ambientS);
       gl.drawElements(gl.TRIANGLES, indexCount, gl.UNSIGNED_SHORT, 0);
+      if (cropHero) gl.disable(gl.SCISSOR_TEST);
       gl.bindVertexArray(null);
     };
 
@@ -1202,7 +1210,7 @@ export default function HeroRibbon({
       last = t;
       clock += dt;
       // Avoid dropping DPR mid-intro zoom so the ring never flashes resolution during the opening transition
-      if (ringIntro.k >= 0.999) {
+      if (ringIntro.k >= 0.999 && (!useWebGL || w >= 768)) {
         slow = gap > 26 && gap < 250 ? slow + 1 : Math.max(0, slow - 0.5);
         if (slow > 14 && detail > 0.8) {
           detail = detail > 1 ? 1 : 0.75;
@@ -1239,7 +1247,8 @@ export default function HeroRibbon({
 
       draw(progress);
       const poseActive = poseRef ? poseRef.current.active : true;
-      if (visible && poseActive) {
+      const pinned = poseRef && !poseRef.current.isDesktop && poseRef.current.morph === 1;
+      if (visible && poseActive && !pinned) {
         raf = requestAnimationFrame(tick);
       } else {
         raf = 0;

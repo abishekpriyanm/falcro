@@ -19,7 +19,7 @@ import {
   smootherstep,
   type MobiusPose,
 } from "@/lib/ribbon";
-import { GLIDE_END, GLIDE_START } from "@/lib/belt-steps";
+import { GLIDE_END, GLIDE_START, mobileBeltPosition } from "@/lib/belt-steps";
 import { RING_AT, ringIntro } from "@/lib/intro";
 import HeroRibbon from "./hero-ribbon";
 
@@ -114,11 +114,13 @@ export default function MobiusStage() {
       target.cardWidthPx = cardWidthPx;
       target.cardHeightPx = cardHeightPx;
 
-      // Phones: as the hero leaves, the ring lies down and widens into a band behind the row of cards, and from there it
-      // travels with the page. Nothing is held.
+      // Phones: as the hero leaves, the ring lies down into a band behind the pinned row of cards and its sheen tracks scroll.
       const row = !reduce && !isDesktop ? workEl?.querySelector("[data-belt-row]")?.getBoundingClientRect() : null;
       if (row && heroRect) {
         const k = smootherstep(vpH * 0.94, vpH * 0.4, row.top);
+        const workRect = workEl?.getBoundingClientRect();
+        const mBeltPos = workRect ? mobileBeltPosition(workRect, projectCount) : 0;
+        const mProg = mBeltPos / Math.max(1, projectCount - 1);
         const tilt = 0.08;
         const rz = 0.5;
         const front = rz * (1 - CONVEYOR_FLAT_K) * Math.cos(tilt);
@@ -128,8 +130,8 @@ export default function MobiusStage() {
         const drop = rz * (1 - CONVEYOR_FLAT_K) * Math.sin(tilt) * scale * persp;
         target.morph = k;
         target.exit = 0;
-        target.beltPos = 0;
-        target.beltOffset = 0;
+        target.beltPos = mBeltPos;
+        target.beltOffset = mBeltPos * CONVEYOR_SPACING_RAD;
         target.rotY = mix(DEFAULT_VIEW.rotY, 0, k);
         target.ellipseRx = mix(ELLIPSE_RX, 2.2, k);
         target.ellipseRy = mix(ELLIPSE_RY, rz, k);
@@ -142,7 +144,7 @@ export default function MobiusStage() {
         target.centerX = heroCx;
         target.centerY = mix(heroCy, row.top + row.height * 0.5 - drop, k);
         target.pxScale = mix(heroPxScale, scale, k);
-        target.filamentS = 0;
+        target.filamentS = mProg * Math.PI * 4.0;
         target.active = row.bottom > -80;
         return;
       }
@@ -351,7 +353,8 @@ export default function MobiusStage() {
 
     const kick = () => {
       measureTarget();
-      if (reduce) {
+      if (reduce || !target.isDesktop) {
+        if (!target.active && !cur.active) return;
         Object.assign(cur, target);
         applyHaze();
         publishBeltPose(poseRef.current);
