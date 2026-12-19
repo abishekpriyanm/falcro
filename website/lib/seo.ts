@@ -5,7 +5,7 @@ export const SITE_TITLE = "Falcro Groups: websites, apps and AI for businesses i
 export const SITE_DESCRIPTION =
   "Falcro Groups builds websites, apps, business software, branding, AI tools and SEO optimization from Chennai across India. Get a quote.";
 
-export const OG_TITLE = "Falcro Groups: your business deserves better digital experiences";
+export const OG_TITLE = "Falcro Groups: digital experiences that help your business grow";
 export const OG_DESCRIPTION = "Websites, apps, business software, AI, branding and SEO optimization, from Chennai.";
 
 export const SHARE_IMAGE = {
@@ -13,7 +13,7 @@ export const SHARE_IMAGE = {
   width: 1200,
   height: 630,
   type: "image/jpeg",
-  alt: "Falcro Groups. Your business deserves better digital experiences.",
+  alt: "Falcro Groups. Digital experiences that attract customers, simplify operations, and help your business grow.",
 };
 
 export const SEO_KEYWORDS = [

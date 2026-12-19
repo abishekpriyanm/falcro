@@ -9,7 +9,7 @@ test("resolveSiteUrl normalizes valid URLs and falls back safely", () => {
   assert.equal(resolveSiteUrl("falcrogroups.in/"), "https://falcrogroups.in");
   assert.equal(resolveSiteUrl("https://falcro.in///"), "https://falcro.in");
   assert.equal(resolveSiteUrl("https://example.com/subpath/"), "https://example.com/subpath");
-  assert.equal(resolveSiteUrl("ftp://falcrogroups.com"), DEFAULT_SITE_URL);
+  assert.equal(resolveSiteUrl("ftp://falcrogroups.in"), DEFAULT_SITE_URL);
   assert.equal(resolveSiteUrl("not a valid url"), DEFAULT_SITE_URL);
 });
 

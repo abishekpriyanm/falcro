@@ -3,7 +3,7 @@
 // Lines marked CLIENT need a real value from the Falcro team before launch.
 
 // CLIENT: set NEXT_PUBLIC_SITE_URL at build time (or update the fallback below) to the live production domain.
-export const DEFAULT_SITE_URL = "https://falcrogroups.com";
+export const DEFAULT_SITE_URL = "https://falcrogroups.in";
 
 export function resolveSiteUrl(raw = process.env.NEXT_PUBLIC_SITE_URL): string {
   const trimmed = raw?.trim().replace(/\/+$/, "");
@@ -40,7 +40,7 @@ export const company = {
   formEndpoint: "",
   // CLIENT: a Web3Forms access key (free at web3forms.com). When set, the quote form sends through Web3Forms and
   // formEndpoint is not needed.
-  web3formsKey: "",
+  web3formsKey: "c667186b-c67d-4115-ba95-3792111c8ea4",
   city: "Chennai",
   country: "India",
 };
