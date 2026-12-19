@@ -94,6 +94,9 @@ html.lenis, html.lenis body { height: auto; }
 @media (prefers-reduced-motion: reduce) {
   .blur-word, .rise-in { animation: none !important; opacity: 1 !important; filter: none !important; transform: none !important; }
   .thread { animation: none !important; transform: none !important; }
+  [data-why-mark] [data-whole] { animation: none !important; opacity: 1 !important; }
+  [data-why-mark] [data-parts] { animation: none !important; visibility: hidden !important; }
+  [data-why-mark] [data-part], [data-why-mark] .shine > i { animation: none !important; }
 }
 
 /* keyframes for the shadcn pieces and the hero */
@@ -149,7 +152,81 @@ html.lenis, html.lenis body { height: auto; }
 .home-ring { opacity: 0; }
 .bird-away .home-ring { opacity: 1; }
 .bird-away .home-mark { opacity: 0; }
-.bird-home .shine > i { animation: shine 900ms cubic-bezier(0.4, 0, 0.2, 1) 120ms both; }
+.bird-home [data-home-mark] .shine > i { animation: shine 900ms cubic-bezier(0.4, 0, 0.2, 1) 120ms both; }
+
+/* why falcro: the logo pieces assemble and gleam with scroll (GSAP ScrollTrigger handles browsers without view-timeline) */
+@supports ((animation-timeline: view()) and (animation-range: entry)) {
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes why-mark-whole {
+      0%, 66% { opacity: 0; }
+      73%, 100% { opacity: 1; }
+    }
+    @keyframes why-mark-parts {
+      0%, 71% { opacity: 1; visibility: visible; }
+      76.9% { opacity: 0; visibility: visible; }
+      77%, 100% { opacity: 0; visibility: hidden; }
+    }
+    @keyframes why-mark-ring {
+      0% { opacity: 0; transform: rotate(-110deg) scale(0.86); animation-timing-function: ease-out; }
+      48%, 100% { opacity: 1; transform: rotate(0deg) scale(1); }
+    }
+    @keyframes why-mark-tail {
+      0%, 14% { opacity: 0; transform: translate(-26%, 6%); animation-timing-function: ease-out; }
+      50%, 100% { opacity: 1; transform: translate(0, 0); }
+    }
+    @keyframes why-mark-wing {
+      0%, 24% { opacity: 0; transform: rotate(34deg) scale(0.62); animation-timing-function: ease-out; }
+      66%, 100% { opacity: 1; transform: rotate(0deg) scale(1); }
+    }
+    @keyframes why-mark-head {
+      0%, 38% { opacity: 0; transform: translate(16%, -3%); animation-timing-function: ease-out; }
+      72%, 100% { opacity: 1; transform: translate(0, 0); }
+    }
+    @keyframes why-mark-shine {
+      0%, 68% { transform: translateX(-130%) skewX(-18deg); animation-timing-function: ease-in-out; }
+      100% { transform: translateX(330%) skewX(-18deg); }
+    }
+
+    [data-why-mark] {
+      view-timeline: --why-mark block;
+    }
+    [data-why-mark] [data-whole] {
+      animation: why-mark-whole linear both;
+      animation-timeline: --why-mark;
+      animation-range: cover 4% cover 48%;
+    }
+    [data-why-mark] [data-parts] {
+      animation: why-mark-parts linear both;
+      animation-timeline: --why-mark;
+      animation-range: cover 4% cover 48%;
+    }
+    [data-why-mark] [data-part="ring"] {
+      animation: why-mark-ring linear both;
+      animation-timeline: --why-mark;
+      animation-range: cover 4% cover 48%;
+    }
+    [data-why-mark] [data-part="tail"] {
+      animation: why-mark-tail linear both;
+      animation-timeline: --why-mark;
+      animation-range: cover 4% cover 48%;
+    }
+    [data-why-mark] [data-part="wing"] {
+      animation: why-mark-wing linear both;
+      animation-timeline: --why-mark;
+      animation-range: cover 4% cover 48%;
+    }
+    [data-why-mark] [data-part="head"] {
+      animation: why-mark-head linear both;
+      animation-timeline: --why-mark;
+      animation-range: cover 4% cover 48%;
+    }
+    [data-why-mark] .shine > i {
+      animation: why-mark-shine linear both;
+      animation-timeline: --why-mark;
+      animation-range: cover 4% cover 48%;
+    }
+  }
+}
 
 /* how a business grows: the gold thread reaches each stage in turn as the reader scrolls. Its section must clip, not
    hide, its overflow, or the thread would follow the section's own scroll instead of the page's. */

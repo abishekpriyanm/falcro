@@ -27,11 +27,11 @@ export default function Facts({ facts }: { facts: string[] }) {
     <ul
       ref={ref}
       aria-label="About Falcro Groups"
-      className="grid grid-cols-2 gap-x-4 gap-y-2 border-y border-line-strong py-4 text-center text-[0.95rem] leading-snug text-ink lg:flex lg:justify-center lg:gap-x-6 lg:py-5"
+      className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-y border-line-strong py-4 text-center text-[0.95rem] leading-snug text-ink sm:gap-x-6 lg:py-5"
     >
       {facts.map((f, i) => (
-        <li key={f} className="flex items-center justify-center gap-6">
-          {i > 0 ? <span aria-hidden="true" className="hidden size-1.5 rounded-full bg-champagne lg:block" /> : null}
+        <li key={f} className="flex items-center justify-center gap-4 sm:gap-6">
+          {i > 0 ? <span aria-hidden="true" className="hidden size-1.5 rounded-full bg-champagne sm:block" /> : null}
           <span>{f}</span>
         </li>
       ))}

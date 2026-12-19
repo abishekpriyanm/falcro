@@ -7,9 +7,9 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import { motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Globe, Layers, LayoutDashboard, Smartphone, X, type LucideIcon } from "lucide-react";
-import type { Product, Project } from "@/lib/content";
+import { QUOTE, type Product, type Project } from "@/lib/content";
 import { projectConveyorCard, smootherstep, subscribeBeltPose, type MobiusPose } from "@/lib/ribbon";
-import { beltSteps, stretchOf } from "@/lib/belt-steps";
+import { stretchOf } from "@/lib/belt-steps";
 import { glideTo, scrollToId } from "@/lib/scroll";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,7 @@ const kinds: Record<Product["kind"], { icon: LucideIcon; one: string; many: stri
 };
 
 /* Our work. Wide screens: the ring of the hero lies down into a wide gold belt that carries the projects. The section is
-   pinned, one scroll moves one project (lib/belt-steps.ts), and the belt and the cards move as one thing
+   pinned while the reader scrolls smoothly through the projects, and the belt and the cards move as one thing
    (subscribeBeltPose). Clicking a side card brings it to the middle; clicking the middle one opens it.
    Phones: the same ring opens into a band behind a row that the reader swipes; the page is never held.
    Reduced motion: a plain grid. Pictures never change by themselves; everything a project holds is in its popup. */
@@ -49,63 +49,9 @@ export default function Work({ projects }: { projects: Project[] }) {
   return <WorkConveyorBelt projects={projects} />;
 }
 
-// The one sign of where the reader is: the projects' own names.
-function ProjectNames({ projects, active, onPick, className }: { projects: Project[]; active: number; onPick: (i: number) => void; className?: string }) {
-  if (projects.length < 2) return null;
-  return (
-    <div role="group" aria-label="Projects" className={cn("flex items-center justify-center", className)}>
-      {projects.map((p, i) => (
-        <button
-          key={p.customer}
-          type="button"
-          onClick={() => onPick(i)}
-          aria-current={i === active ? "true" : undefined}
-          className={cn(
-            "relative min-h-11 cursor-pointer whitespace-nowrap transition ease-out-quart",
-            i === active ? "font-medium text-ink" : "text-slate hover:text-ink",
-          )}
-        >
-          {p.customer}
-          <span
-            aria-hidden="true"
-            className={cn(
-              "absolute inset-x-0 bottom-1.5 h-[2px] origin-center rounded-full bg-champagne transition-transform duration-300 ease-out-quart",
-              i === active ? "scale-x-100" : "scale-x-0",
-            )}
-          />
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function WorkMobile({ projects, staticGrid }: { projects: Project[]; staticGrid: boolean }) {
   const sectionRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLUListElement>(null);
-  const [active, setActive] = useState(0);
-
-  useEffect(() => {
-    if (staticGrid) return;
-    const el = scrollerRef.current;
-    if (!el) return;
-    const onScroll = () => {
-      const center = el.scrollLeft + el.clientWidth * 0.5;
-      let best = 0;
-      let bestDist = Infinity;
-      Array.from(el.children).forEach((child, idx) => {
-        const node = child as HTMLElement;
-        const c = node.offsetLeft + node.offsetWidth * 0.5;
-        const d = Math.abs(c - center);
-        if (d < bestDist) {
-          bestDist = d;
-          best = idx;
-        }
-      });
-      setActive(best);
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, [staticGrid]);
 
   // The cards come in from the right, onto the band, while it settles.
   useGSAP(
@@ -122,13 +68,6 @@ function WorkMobile({ projects, staticGrid }: { projects: Project[]; staticGrid:
     },
     { scope: sectionRef, dependencies: [staticGrid], revertOnUpdate: true },
   );
-
-  const jump = (idx: number) => {
-    const el = scrollerRef.current;
-    const node = el?.children[idx] as HTMLElement | undefined;
-    if (!el || !node) return;
-    el.scrollTo({ left: node.offsetLeft - (el.clientWidth - node.offsetWidth) * 0.5, behavior: "smooth" });
-  };
 
   return (
     <section ref={sectionRef} id="work" data-belt-count={projects.length} aria-labelledby="work-h" className={cn("relative z-[10] py-16 sm:py-24", staticGrid && "bg-bg")}>
@@ -163,7 +102,6 @@ function WorkMobile({ projects, staticGrid }: { projects: Project[]; staticGrid:
               </li>
             ))}
           </ul>
-          <ProjectNames projects={projects} active={active} onPick={jump} className="mt-12 gap-x-4 px-3 text-[0.82rem]" />
         </div>
       )}
     </section>
@@ -176,7 +114,7 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
   const slotRefs = useRef<(HTMLLIElement | null)[]>([]);
   const shadeRefs = useRef<(HTMLDivElement | null)[]>([]);
   const phoneRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const labelRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const headRef = useRef<HTMLDivElement>(null);
   const [activeIdx, setActiveIdx] = useState(0);
   const activeIdxRef = useRef(0);
   const count = projects.length;
@@ -218,12 +156,11 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
 
       const appear = smootherstep(0.62, 0.96, pose.morph);
       const exitFade = 1 - smootherstep(0.0, 0.36, pose.exit);
-      // the heading and the names come in once the belt lies still, so they never sit on moving gold
+      // the heading comes in once the belt lies still, so it never sits on moving gold
       const label = smootherstep(0.9, 0.995, pose.morph) * exitFade;
-      for (const el of labelRefs.current) {
-        if (!el) continue;
-        el.style.opacity = label.toFixed(3);
-        el.style.visibility = label < 0.01 ? "hidden" : "visible";
+      if (headRef.current) {
+        headRef.current.style.opacity = label.toFixed(3);
+        headRef.current.style.visibility = label < 0.01 ? "hidden" : "visible";
       }
 
       const rounded = Math.max(0, Math.min(maxIdx, Math.round(pose.beltPos)));
@@ -278,8 +215,6 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
     };
   }, [count, maxIdx]);
 
-  useEffect(() => (sectionRef.current && count > 1 ? beltSteps(sectionRef.current, count) : undefined), [count]);
-
   const jumpToProject = (idx: number) => {
     const section = sectionRef.current;
     if (!section || maxIdx === 0) return;
@@ -295,11 +230,9 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
       className="relative z-[10] scroll-mt-[-88px]"
       style={{ height: `calc(100svh + ${count * 62}svh)` }}
     >
-      <div className="sticky top-0 flex h-[100svh] flex-col justify-between overflow-x-clip pt-[84px] pb-6 sm:pb-8">
+      <div className="sticky top-0 flex h-[100svh] flex-col overflow-x-clip pt-[84px] pb-6 sm:pb-8">
         <div
-          ref={(el) => {
-            labelRefs.current[0] = el;
-          }}
+          ref={headRef}
           className="relative z-40 mx-auto w-full max-w-[1240px] px-5 opacity-0 sm:px-8"
         >
           <h2 id="work-h" className="text-[clamp(2rem,3.8vw,3.1rem)] leading-[1.05] tracking-[-0.03em] text-ink">
@@ -336,15 +269,6 @@ function WorkConveyorBelt({ projects }: { projects: Project[] }) {
               );
             })}
           </ul>
-        </div>
-
-        <div
-          ref={(el) => {
-            labelRefs.current[1] = el;
-          }}
-          className="relative z-40 opacity-0"
-        >
-          <ProjectNames projects={projects} active={activeIdx} onPick={jumpToProject} className="gap-8 text-[0.9rem]" />
         </div>
       </div>
     </section>
@@ -570,7 +494,7 @@ function ProjectCard({
                     })()}
                     {kinds[activeItem.kind].one}
                   </span>
-                  <h4 className="mt-3 font-display text-[1.45rem] leading-snug font-bold tracking-[-0.02em] text-ink">{activeItem.name}</h4>
+                  <h3 className="mt-3 font-display text-[1.45rem] leading-snug font-bold tracking-[-0.02em] text-ink">{activeItem.name}</h3>
                   <p className="mt-2.5 text-[1.02rem] leading-relaxed text-ink-soft">{activeItem.body}</p>
                   {activeItem.sample ? <p className="mt-3 text-[0.9rem] text-slate">Shown with sample data.</p> : null}
 
@@ -631,7 +555,7 @@ function ProjectCard({
             <p className="hidden text-ink-soft sm:block">Want something like this for your business?</p>
             <Dialog.Close asChild>
               <Button className="w-full sm:w-auto" onClick={(e) => (quoteBy.current = e.detail === 0 ? "keyboard" : "pointer")}>
-                Get a free quote
+                {QUOTE}
                 <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
               </Button>
             </Dialog.Close>
@@ -668,6 +592,25 @@ function DeviceShowcase({ item }: { item: Product }) {
 function Preview({ project: p, conveyor, phoneWrapRef }: { project: Project; conveyor: boolean; phoneWrapRef?: (el: HTMLDivElement | null) => void }) {
   const main = p.products.find((i) => i.kind !== "app") ?? p.products[0];
   const app = p.products.find((i) => i.kind === "app" && i !== main);
+  if (main.kind === "app") {
+    return (
+      <div className={cn("relative overflow-hidden border-b border-line-strong bg-champagne-wash", conveyor ? "min-h-0 w-full flex-1" : "aspect-[16/10]")}>
+        <div
+          ref={phoneWrapRef}
+          className="absolute inset-x-0 top-[8%] mx-auto aspect-[780/1688] w-[34%] max-w-[186px] will-change-transform"
+        >
+          <img
+            src={main.image}
+            alt={main.alt}
+            width={780}
+            height={1688}
+            loading={conveyor ? "eager" : "lazy"}
+            className="block size-full rounded-t-[1.25rem] border-x-[4px] border-t-[4px] border-ink bg-ink object-cover object-top shadow-lift transition-transform duration-300 ease-out-quart group-hover:-translate-y-0.5"
+          />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={cn("relative overflow-hidden border-b border-line-strong bg-champagne-wash", conveyor ? "min-h-0 w-full flex-1" : "aspect-[16/10]")}>
       <img
@@ -742,10 +685,10 @@ function ProductRow({ item }: { item: Product }) {
         )}
       </div>
       <div className="md:col-span-5">
-        <h4 className="flex items-center gap-2.5 font-display text-[1.15rem] leading-snug font-bold tracking-[-0.015em] text-ink">
+        <h3 className="flex items-center gap-2.5 font-display text-[1.15rem] leading-snug font-bold tracking-[-0.015em] text-ink">
           <Icon className="size-5 shrink-0 text-champagne-ink" strokeWidth={1.75} aria-hidden />
           {item.name}
-        </h4>
+        </h3>
         <p className="mt-2 text-ink-soft">{item.body}</p>
         {item.sample ? <p className="mt-2 text-[0.95rem] text-slate">Shown with sample data.</p> : null}
         {item.link ? (

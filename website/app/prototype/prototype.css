@@ -1,0 +1,80 @@
+.study {
+  --pearl: #fbfaf6;
+  background: radial-gradient(ellipse at 80% 23%, #f3e6d1, transparent 30%), var(--pearl);
+  color: var(--color-ink);
+  overflow: clip;
+}
+.study .wrap {
+  width: min(89%, 1360px);
+  margin-inline: auto;
+  min-height: 100svh;
+}
+.study .opening .wrap { display: grid; grid-template-rows: auto 1fr auto; grid-template-columns: minmax(0,1fr) }
+.study :where(header,nav,.base,.actions,.actions a) { display: flex; align-items: center }
+.study :is(header,.base) { justify-content: space-between; padding-block: 23px }
+.study header, .study .copy, .study .base { position: relative; z-index: 2 }
+.study nav { gap: 2.3rem; font-size: .96rem }
+.study :is(nav,.actions) a:not(.rounded-full) { gap: 9px; min-height: 44px; display: flex; align-items: center }
+.study :is(nav,.actions) a:not(.rounded-full):hover { text-decoration: underline; color: var(--color-champagne-ink) }
+.study .base { border-top: 1px solid var(--color-line); color: var(--color-ink-soft); font-size: .88rem }
+.study .pair { display: grid; align-items: center; grid-template-columns: 52% 48% }
+.study :is(h1,h2) { font-size: clamp(2rem,5.35vw,5.1rem); line-height: 1.07; letter-spacing: -.04em; font-weight: 650 }
+.study h2 { font-size: clamp(2rem,4.65vw,4.6rem) }
+.study em { color: #925722; font-style: normal }
+.study .copy p { margin: 1.6rem 0 2rem; color: var(--color-ink-soft); max-width: min(92%,44ch); font-size: clamp(1rem,1.32vw,1.25rem) }
+.study .actions { gap: clamp(16px,2.4vw,40px); flex-wrap: wrap; font-weight: 500 }
+.study .sculpture { position: relative; height: min(44vw,69svh); display: grid; place-items: center }
+.study .sculpture img { width: 76%; max-height: 100%; object-fit: contain }
+.study .sculpture::after {
+  content: ""; position: absolute; inset: 88% 7% -2%;
+  background: radial-gradient(ellipse closest-side, #673b1433,transparent);
+  filter: blur(9px);
+}
+.study .stage { position: fixed; inset: 0; pointer-events: none; z-index: 1 }
+.study .stage canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.study:has(.stage[data-ready]) .sculpture img { visibility: hidden }
+.study .stage[data-intro] { z-index: 60; background: var(--pearl); pointer-events: auto }
+.study .stage button { position: absolute; z-index: 3; top: 24px; right: 5.5%; display: none }
+.study .stage[data-intro] button { display: flex }
+.study .devices { position: relative; z-index: 2; padding: 10% 5% 10% 1% }
+.study .devices a {
+  display: block; overflow: hidden; background: #222428; padding: 1.5%;
+  border-radius: 3% / 5%; box-shadow: 0 23px 45px -16px #412b2059, inset 0 0 0 2px #797775;
+}
+.study .devices img { border-radius: inherit; width: 100%; transition: transform .45s }
+.study .devices .phone { position: absolute; width: 25%; bottom: 1%; right: 0; padding: 1%; border-radius: 15% / 7% }
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .study .devices a:hover img { transform: scale(1.025) }
+}
+@media (max-width: 960px) {
+  .study nav { display: none }
+  .study .actions { font-size: .9rem }
+  .study .actions a.rounded-full { padding-inline: 18px }
+}
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  .study .pair { grid-template-columns: 100%; text-align: center; align-content: center; gap: 22px; padding-block: 20px 36px }
+  .study .sculpture { grid-row: 1; height: min(65vw,34svh); width: 100% }
+  .study .sculpture img { position: absolute; height: 90%; width: auto }
+  .study .copy p { margin: 18px auto 22px; max-width: 43ch; font-size: 1rem }
+  .study :is(h1,h2) { font-size: clamp(1.9rem,9.8vw,4.25rem) }
+  .study .pair h2 { font-size: clamp(1.8rem,8.7vw,3.8rem) }
+  .study .actions { justify-content: center; gap: 12px }
+  .study header { padding-block: 12px }
+  .study header a.rounded-full { padding-inline: 14px; font-size: .84rem; height: 44px }
+  .study .base { padding-block: 15px; font-size: .75rem }
+  .study .devices { width: min(100%,560px); margin-inline: auto }
+}
+@media (max-width: 370px) {
+  .study header a.rounded-full svg { display: none }
+  .study .actions { flex-direction: column }
+}
+
+.study .stage canvas, .study .stage img { pointer-events: none }
+.study .stage img { max-width: none }
+
+.study-loading .study .stage { background: var(--pearl); z-index: 60 }
+.study-loading .study .stage canvas { visibility: hidden }
+.study-loading .study .stage button { display: flex; pointer-events: auto }
+.study .skip-offer { position: fixed; top: 0; left: 1rem; transform: translateY(-110%); background: var(--pearl); padding: 12px; z-index: 4 }
+.study .skip-offer:focus { transform: none }
+.study:has([data-intro]) .skip-offer { display: none }
