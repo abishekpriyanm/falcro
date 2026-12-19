@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight, Phone } from "lucide-react";
-import { company } from "@/lib/content";
+import { company, QUOTE } from "@/lib/content";
 import { scrollToId } from "@/lib/scroll";
 import { Button } from "./ui/button";
 import { EASE } from "@/lib/motion";
@@ -57,7 +57,7 @@ export default function MobileBar() {
               scrollToId("quote");
             }}
           >
-            Get a free quote
+            {QUOTE}
             <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
           </a>
         </Button>

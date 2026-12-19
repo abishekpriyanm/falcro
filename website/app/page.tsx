@@ -5,8 +5,10 @@
   Left out on purpose: WhatsApp as a contact channel, and any claim the team has not confirmed. The work section appears
   once lib/content.ts holds a real project.
 */
+import type { Metadata } from "next";
 import { ArrowDown, ArrowRight, Mail, Phone } from "lucide-react";
-import { company, facts, hero, nav, nextSteps, projects, services, steps } from "@/lib/content";
+import { company, facts, hero, nav, nextSteps, projects, QUOTE, services, steps } from "@/lib/content";
+import { buildJsonLd, HOME_OPEN_GRAPH, HOME_TWITTER, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import Nav, { Logo } from "@/components/nav";
 import Process from "@/components/process";
 import QuoteForm from "@/components/quote-form";
@@ -24,8 +26,27 @@ import Spotlight from "@/components/spotlight";
 import TryIt from "@/components/try-it";
 import { Button } from "@/components/ui/button";
 
-const QUOTE = "Get a free quote";
 const WORDS_BEFORE = hero.headline.map((_, i) => hero.headline.slice(0, i).join(" ").split(" ").filter(Boolean).length);
+const jsonLdHtml = JSON.stringify(buildJsonLd()).replace(/</g, "\\u003c");
+
+export const metadata: Metadata = {
+  title: { absolute: SITE_TITLE },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/" },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  openGraph: HOME_OPEN_GRAPH,
+  twitter: HOME_TWITTER,
+};
 
 function Container({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <div className={`mx-auto w-full max-w-[1240px] px-5 sm:px-8 ${className}`}>{children}</div>;
@@ -43,11 +64,12 @@ function SectionHead({ id, title, lead, centred = false }: { id: string; title: 
 }
 
 export default function Home() {
-  const mail = `mailto:${company.email}?subject=${encodeURIComponent("Free quote request")}`;
+  const mail = `mailto:${company.email}?subject=${encodeURIComponent("Quote request")}`;
   const tel = `tel:${company.phone.replace(/\s+/g, "")}`;
 
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml }} />
       <Intro />
       <MobiusStage />
       <Nav />
@@ -60,7 +82,7 @@ export default function Home() {
             <h1
               id="hero-h"
               data-hero-copy
-              className="text-[clamp(2rem,min(4.6vw,6.2svh),3.75rem)] leading-[1.04] font-bold tracking-[-0.032em] text-ink"
+              className="text-[clamp(1.85rem,min(3.85vw,5.3svh),3.2rem)] leading-[1.06] font-bold tracking-[-0.03em] text-ink"
               aria-label={hero.headline.join(" ")}
             >
               {hero.headline.map((line, l) => (
@@ -156,7 +178,7 @@ export default function Home() {
           </Container>
         </section>
 
-        {/* FREE QUOTE */}
+        {/* QUOTE */}
         <section id="quote" aria-labelledby="quote-h" className="bg-surface py-20 sm:py-28">
           <Container>
             {/* on a phone the form comes straight after the heading, and what happens next follows it */}
@@ -216,7 +238,7 @@ export default function Home() {
               </p>
             </div>
             <div className="col-span-1 lg:col-span-3">
-              <h3 className="font-sans text-sm font-medium text-slate">Services</h3>
+              <h2 className="font-sans text-sm font-medium text-slate">Services</h2>
               <ul className="mt-3 grid">
                 {services.map((s) => (
                   <li key={s.id}>
@@ -228,7 +250,7 @@ export default function Home() {
               </ul>
             </div>
             <div className="col-span-1 lg:col-span-2">
-              <h3 className="font-sans text-sm font-medium text-slate">Company</h3>
+              <h2 className="font-sans text-sm font-medium text-slate">Company</h2>
               <ul className="mt-3 grid">
                 <li>
                   <a className="inline-flex min-h-11 items-center leading-snug text-ink-soft transition-colors hover:text-champagne-ink lg:min-h-9" href="#top">
@@ -245,7 +267,7 @@ export default function Home() {
               </ul>
             </div>
             <div className="col-span-2 lg:col-span-3">
-              <h3 className="font-sans text-sm font-medium text-slate">Contact</h3>
+              <h2 className="font-sans text-sm font-medium text-slate">Contact</h2>
               <ul className="mt-3 grid">
                 {company.phone ? (
                   <li>

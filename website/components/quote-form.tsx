@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
 import { ArrowRight, Check, LoaderCircle, Phone } from "lucide-react";
-import { company, services } from "@/lib/content";
+import { company, QUOTE, services } from "@/lib/content";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -119,7 +119,7 @@ export default function QuoteForm() {
 
   const onSubmit = async (v: Values) => {
     const service = serviceName(v.service);
-    const subject = `Free quote request: ${service}`;
+    const subject = `Quote request: ${service}`;
 
     if (sendsByMailApp) {
       // No form service yet: open the visitor's mail app with the request written out.
@@ -278,10 +278,10 @@ export default function QuoteForm() {
       <div className="flex flex-col items-start gap-3 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
         <Button type="submit" size="lg" disabled={sending} className="w-full sm:w-auto">
           {sending ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}
-          {sending ? "Sending" : "Get a free quote"}
+          {sending ? "Sending" : QUOTE}
           {!sending && <ArrowRight className="size-4 transition-transform duration-300 group-hover/btn:translate-x-0.5" aria-hidden />}
         </Button>
-        <p className="max-w-[36ch] text-sm text-slate">Free, and you are not committed to anything. We use these details only to reply to you.</p>
+        <p className="max-w-[36ch] text-sm text-slate">You are not committed to anything. We use these details only to reply to you.</p>
       </div>
       {mailed && (
         <div role="status" className="grid gap-3 rounded-inner bg-surface p-4 text-sm leading-relaxed text-ink-soft sm:col-span-2">

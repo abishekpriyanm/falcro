@@ -2,10 +2,31 @@
 // Source of truth for the wording: ../docs/services.md
 // Lines marked CLIENT need a real value from the Falcro team before launch.
 
+// CLIENT: set NEXT_PUBLIC_SITE_URL at build time (or update the fallback below) to the live production domain.
+export const DEFAULT_SITE_URL = "https://falcrogroups.com";
+
+export function resolveSiteUrl(raw = process.env.NEXT_PUBLIC_SITE_URL): string {
+  const trimmed = raw?.trim().replace(/\/+$/, "");
+  if (!trimmed) return DEFAULT_SITE_URL;
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return DEFAULT_SITE_URL;
+    const path = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.origin}${path === "/" ? "" : path}`;
+  } catch {
+    return DEFAULT_SITE_URL;
+  }
+}
+
+export const siteUrl = resolveSiteUrl();
+
+export const QUOTE = "Get Quote";
+
 export const company = {
   name: "Falcro Groups",
   // Printed as written; the tel: link strips the spaces. Empty hides every phone row.
-  phone: "+91 85310 58742",
+  phone: "+91 97861 29825",
   // Receives quote requests.
   email: "falcrogroups@gmail.com",
   // MSME registration under the Government of India's Udyam portal.
@@ -34,7 +55,12 @@ export const nav = [
 
 export const hero = {
   // one entry per line on wide screens; the last line is set in gold
-  headline: ["Your business", "deserves better", "digital experiences."],
+  headline: [
+    "Digital experiences",
+    "that attract customers,",
+    "simplify operations,",
+    "and help your business grow.",
+  ],
   text: "We build websites, applications and intelligent software that help businesses attract customers, simplify operations and grow.",
 };
 
@@ -62,17 +88,9 @@ export type Project = {
 export const projects: Project[] = [
   {
     // CLIENT: confirm the customer is happy to be named before this goes live.
-    customer: "Cloud Kitchen",
-    about: "Two meal brands, Mighty Kitchen and Soul Bowl, with websites, phone apps and kitchen software that work from the same orders.",
+    customer: "Mighty Kitchen",
+    about: "A meal plan website for people living in PGs. Customers pick their building, choose a plan, pay online and skip the days they are away.",
     products: [
-      {
-        name: "Soul Bowl website",
-        kind: "website",
-        image: "/work/soul-bowl-website.jpg",
-        alt: "Soul Bowl home page with buttons to view plans or order now",
-        body: "Customers choose a meal plan or place a single order, pay online and see their bills.",
-        link: "https://soulbowl.mightykitchen.co.in",
-      },
       {
         name: "Mighty Kitchen website",
         kind: "website",
@@ -81,6 +99,13 @@ export const projects: Project[] = [
         body: "Meal plans for people living in PGs. They pick their building, choose a plan, pay online and skip the days they are away.",
         link: "https://www.mightykitchen.co.in",
       },
+    ],
+  },
+  {
+    // CLIENT: confirm the customer is happy to be named before this goes live.
+    customer: "Soul Bowl App",
+    about: "A mobile app for Soul Bowl customers to see their plan and the week's menu, confirm or skip a meal, and order something extra.",
+    products: [
       {
         name: "Customer app",
         kind: "app",
@@ -89,14 +114,13 @@ export const projects: Project[] = [
         body: "Soul Bowl customers see their plan and the week's menu, confirm or skip a meal, and order something extra.",
         sample: true,
       },
-      {
-        name: "Delivery app",
-        kind: "app",
-        image: "/work/delivery-app.jpg",
-        alt: "Delivery app showing a trip with two stops left and buttons to navigate and mark as delivered",
-        body: "Drivers see their stops in order, scan each package, get directions and record the delivery.",
-        sample: true,
-      },
+    ],
+  },
+  {
+    // CLIENT: confirm the customer is happy to be named before this goes live.
+    customer: "Admin & ERP System",
+    about: "Internal business software to run orders, menus, cooking lists, packing, stock, staff, expenses and sales for both meal brands.",
+    products: [
       {
         name: "Admin and ERP system",
         kind: "software",
@@ -124,7 +148,22 @@ export const projects: Project[] = [
   },
   {
     // CLIENT: confirm the customer is happy to be named before this goes live.
-    customer: "Dr. K. K. Karthick",
+    customer: "Delivery App",
+    about: "A mobile app for delivery drivers to see their stops in order, scan each package, get directions and record each delivery.",
+    products: [
+      {
+        name: "Delivery app",
+        kind: "app",
+        image: "/work/delivery-app.jpg",
+        alt: "Delivery app showing a trip with two stops left and buttons to navigate and mark as delivered",
+        body: "Drivers see their stops in order, scan each package, get directions and record the delivery.",
+        sample: true,
+      },
+    ],
+  },
+  {
+    // CLIENT: confirm the customer is happy to be named before this goes live.
+    customer: "Portfolio",
     about: "A personal website for a professor of human resource management and AI researcher in Chennai.",
     products: [
       {
@@ -134,6 +173,21 @@ export const projects: Project[] = [
         alt: "Home page of Dr. K. K. Karthick with a portrait and buttons to request a CV or send a speaking invitation",
         body: "Visitors read the profile, research publications and blog, follow the career journey with photos, ask for a CV and send invitations to speak.",
         link: "https://www.karthickkk.in",
+      },
+    ],
+  },
+  {
+    // CLIENT: confirm the customer is happy to be named before this goes live.
+    customer: "Soul Bowl",
+    about: "A meal subscription and ordering website where customers choose a meal plan or place a single order, pay online and see their bills.",
+    products: [
+      {
+        name: "Soul Bowl website",
+        kind: "website",
+        image: "/work/soul-bowl-website.jpg",
+        alt: "Soul Bowl home page with buttons to view plans or order now",
+        body: "Customers choose a meal plan or place a single order, pay online and see their bills.",
+        link: "https://soulbowl.mightykitchen.co.in",
       },
     ],
   },
@@ -242,7 +296,7 @@ export const growth: { stage: string; body: string; example: string; picture: { 
 
 // CLIENT: who owns the code and domain is left out until the team confirms the answer.
 export const faqs = [
-  { q: "How much does it cost?", a: "It depends on what you need. The quote is free." },
+  { q: "How much does it cost?", a: "It depends on what you need. We share the scope, timeline and cost in writing before we start." },
   { q: "How long will it take?", a: "It depends on the size of the work. We agree it with you before we start." },
 ];
 
@@ -252,5 +306,5 @@ export const nextSteps = [
   "You get the scope, timeline and cost in writing. Then you decide.",
 ];
 
-// the facts strip under the hero: checkable, no counts
-export const facts = ["Registered MSME", "Based in Chennai"];
+// the facts strip under the hero
+export const facts = ["Custom-Built", "Clear Pricing", "Post-Launch Support"];
