@@ -16,7 +16,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { company, nav, services } from "@/lib/content";
+import { company, nav, QUOTE, services } from "@/lib/content";
 import { cn } from "@/lib/utils";
 import { scrollToId } from "@/lib/scroll";
 import { Button } from "./ui/button";
@@ -368,7 +368,7 @@ export default function Nav() {
                                             scrollToId("quote");
                                           }}
                                         >
-                                          Get a free quote
+                                          {QUOTE}
                                           <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
                                         </a>
                                       </Button>
@@ -418,7 +418,7 @@ export default function Nav() {
             </Button>
             <Button asChild size="sm" className="h-11 px-5">
               <a href="#quote">
-                Get a free quote
+                {QUOTE}
                 <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
               </a>
             </Button>
@@ -488,7 +488,7 @@ export default function Nav() {
                   </Button>
                   <Button asChild size="lg" className="w-full">
                     <a href="#quote" onClick={(e) => go(e, "quote")}>
-                      Get a free quote
+                      {QUOTE}
                       <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
                     </a>
                   </Button>

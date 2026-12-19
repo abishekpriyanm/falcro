@@ -18,7 +18,8 @@ const CUT = {
 };
 
 /*
-  Why Falcro: the mark puts itself together, then turns a little after the pointer. Beside it, what the name stands for.
+  Why Falcro: the mark puts itself together with scroll (CSS view-timeline where supported, GSAP ScrollTrigger fallback),
+  then turns a little after the pointer. Beside it, what the name stands for.
 */
 export default function WhyFalcro() {
   const still = useStill();
@@ -30,18 +31,22 @@ export default function WhyFalcro() {
 
   useGSAP(
     () => {
+      if (typeof CSS !== "undefined" && CSS.supports("(animation-timeline: view()) and (animation-range: entry)")) return;
       gsap.matchMedia().add("(prefers-reduced-motion: no-preference)", () => {
         gsap.set("[data-whole]", { opacity: 0 });
+        gsap.set("[data-parts]", { autoAlpha: 1 });
         gsap
-          .timeline({ defaults: { ease: "power3.out" }, scrollTrigger: { trigger: markWrap.current, start: "top 74%", once: true } })
-          .set("[data-parts]", { visibility: "visible" })
-          .from("[data-part=ring]", { rotation: -110, scale: 0.86, opacity: 0, duration: 0.95 }, 0)
-          .from("[data-part=tail]", { xPercent: -26, yPercent: 6, opacity: 0, duration: 0.65 }, 0.3)
-          .from("[data-part=wing]", { rotation: 34, scale: 0.62, opacity: 0, duration: 0.8 }, 0.5)
-          .from("[data-part=head]", { xPercent: 16, yPercent: -3, opacity: 0, duration: 0.6 }, 0.78)
-          .fromTo(".shine > i", { x: 0, xPercent: -130, skewX: -18 }, { xPercent: 330, skewX: -18, duration: 1, ease: "power1.inOut" }, 1.3)
-          .set("[data-whole]", { opacity: 1 }, 1.45)
-          .set("[data-parts]", { visibility: "hidden" }, 1.5);
+          .timeline({
+            defaults: { ease: "power1.out" },
+            scrollTrigger: { trigger: markWrap.current, start: "top 95%", end: "top 28%", scrub: 0.35 },
+          })
+          .from("[data-part=ring]", { rotation: -110, scale: 0.86, opacity: 0, duration: 0.96 }, 0)
+          .from("[data-part=tail]", { xPercent: -26, yPercent: 6, opacity: 0, duration: 0.72 }, 0.28)
+          .from("[data-part=wing]", { rotation: 34, scale: 0.62, opacity: 0, duration: 0.84 }, 0.48)
+          .from("[data-part=head]", { xPercent: 16, yPercent: -3, opacity: 0, duration: 0.68 }, 0.76)
+          .to("[data-whole]", { opacity: 1, duration: 0.14, ease: "none" }, 1.32)
+          .to("[data-parts]", { autoAlpha: 0, duration: 0.12, ease: "none" }, 1.42)
+          .fromTo(".shine > i", { x: 0, xPercent: -130, skewX: -18 }, { xPercent: 330, skewX: -18, duration: 0.64, ease: "power1.inOut" }, 1.36);
       });
     },
     { scope: markWrap },
@@ -66,6 +71,7 @@ export default function WhyFalcro() {
       <div className="lg:col-span-5">
         <div
           ref={markWrap}
+          data-why-mark
           onPointerMove={onMove}
           onPointerLeave={reset}
           className="relative mx-auto w-[min(62vw,19rem)] [perspective:900px] lg:w-full lg:max-w-[26rem]"

@@ -141,8 +141,7 @@ export function conveyorLocalCenter(u: number, rx: number, ry: number, morph: nu
 /** Exact 3D cylindrical wrap projection: cards ride solid across the wide belt, bend inward to +/-90 deg at both rims,
  *  and tuck behind the backside (no mid-air opacity vanishing). */
 export function projectConveyorCard(index: number, pose: MobiusPose) {
-  const rawDeltaU = (index - pose.beltPos) * CONVEYOR_SPACING_RAD;
-  const deltaU = ((((rawDeltaU + Math.PI) % TAU) + TAU) % TAU) - Math.PI;
+  const deltaU = (index - pose.beltPos) * CONVEYOR_SPACING_RAD;
   const absDelta = Math.abs(deltaU);
   const cosD = Math.cos(deltaU);
   const sinD = Math.sin(deltaU);
@@ -168,8 +167,8 @@ export function projectConveyorCard(index: number, pose: MobiusPose) {
   // Real physical bend angle matching the cylinder tangent: 0° straight-on -> +/-58° side -> +/-90° edge-on into backside
   const rotYDeg = Math.max(-90, Math.min(90, (deltaU * 180) / Math.PI));
 
-  // Card stays physically solid on the entire front hemisphere (cosD > 0) and tucks behind the belt past +/-90°
-  const onFront = cosD > 0.015;
+  // Card stays physically solid on the entire front hemisphere (|deltaU| < PI/2) and tucks behind the belt past +/-90°
+  const onFront = absDelta < Math.PI * 0.5 && cosD > 0.015;
   const frontFocus = clamp01(1 - absDelta / (CONVEYOR_SPACING_RAD * 0.96));
   const focusEase = smootherstep(0, 1, frontFocus);
   // Subtle warm bronze shadow as the card bends away from the studio key light into the side turn

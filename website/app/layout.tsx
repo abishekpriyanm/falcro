@@ -5,6 +5,8 @@ import MobileBar from "@/components/mobile-bar";
 import ScrollProgress from "@/components/scroll-progress";
 import SmoothScroll from "@/components/smooth-scroll";
 import { INTRO_SCRIPT } from "@/lib/intro";
+import { company, siteUrl } from "@/lib/content";
+import { HOME_TWITTER, LAYOUT_OPEN_GRAPH, SEO_KEYWORDS, SITE_DESCRIPTION, SITE_TITLE } from "@/lib/seo";
 import "./globals.css";
 
 // Plus Jakarta Sans for headings (bold, geometric), Inter for text, JetBrains Mono for small labels.
@@ -13,22 +15,35 @@ const display = localFont({ src: "./fonts/plus-jakarta-sans.woff2", variable: "-
 const text = localFont({ src: "./fonts/inter.woff2", variable: "--nf-text", weight: "100 900", display: "swap" });
 const mono = localFont({ src: "./fonts/jetbrains-mono.woff2", variable: "--nf-mono", weight: "100 800", display: "swap" });
 
-const title = "Falcro Groups: websites, apps and AI for businesses in Chennai";
-const description =
-  "Falcro Groups builds websites, apps, business software, branding, AI tools and SEO optimization for shops, startups and growing companies across India. Every project starts with a free quote.";
-
 export const metadata: Metadata = {
-  title,
-  description,
-  icons: { icon: "/icon.png" },
-  // CLIENT: add metadataBase and alternates.canonical once the domain is live.
-  openGraph: {
-    type: "website",
-    title: "Falcro Groups: your business deserves better digital experiences",
-    description: "Websites, apps, business software, AI, branding and SEO optimization, from Chennai.",
-    images: [{ url: "/share.jpg", width: 1200, height: 630, alt: "Falcro Groups. Your business deserves better digital experiences." }],
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: SITE_TITLE,
+    template: `%s | ${company.name}`,
   },
-  twitter: { card: "summary_large_image" },
+  description: SITE_DESCRIPTION,
+  applicationName: company.name,
+  authors: [{ name: company.name, url: siteUrl }],
+  creator: company.name,
+  publisher: company.name,
+  category: "technology",
+  keywords: SEO_KEYWORDS,
+  referrer: "origin-when-cross-origin",
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  icons: {
+    icon: [{ url: "/icon.png", sizes: "256x256", type: "image/png" }],
+    apple: [{ url: "/icon.png", sizes: "256x256", type: "image/png" }],
+  },
+  openGraph: LAYOUT_OPEN_GRAPH,
+  twitter: HOME_TWITTER,
+  other: {
+    "geo.region": "IN-TN",
+    "geo.placename": `${company.city}, ${company.country}`,
+  },
 };
 
 export const viewport: Viewport = {

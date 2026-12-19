@@ -24,7 +24,7 @@ import {
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
-import { services, type Service } from "@/lib/content";
+import { QUOTE, services, type Service } from "@/lib/content";
 import { scrollToId } from "@/lib/scroll";
 import { useStill } from "@/lib/use-still";
 import { cn } from "@/lib/utils";
@@ -234,10 +234,10 @@ export default function Services() {
         })}
 
         <div className="mt-3 flex flex-col gap-4 rounded-card border border-line bg-surface/55 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[1rem] text-ink-soft">Choose one, or combine them. Every service starts with a free quote.</p>
+          <p className="text-[1rem] text-ink-soft">Choose one, or combine them. Every service starts with a quote.</p>
           <Button asChild size="md" className="w-full shrink-0 sm:w-auto">
             <a href="#quote">
-              Get a free quote
+              {QUOTE}
               <ArrowRight className="size-4 transition-transform duration-300 ease-out-quart group-hover/btn:translate-x-0.5" strokeWidth={1.75} aria-hidden />
             </a>
           </Button>
