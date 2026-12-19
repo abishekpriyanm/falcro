@@ -283,10 +283,9 @@ export default function MobiusStage() {
       hazeRef.current.style.transform = `translate3d(0, ${(p.centerY - window.innerHeight * 0.5).toFixed(1)}px, 0)`;
     };
 
-    // Layout-free sync for GSAP intro updates (zero getBoundingClientRect() during cover -> hero zoom)
+    // Opening frames move only the ring. Leave project layout to scroll and resize.
     const syncIntro = () => {
       applyHaze();
-      publishBeltPose(poseRef.current);
       if (ringIntro.alpha > 0.002) {
         wakeRibbonRef.current?.();
       }

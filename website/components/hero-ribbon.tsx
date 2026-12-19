@@ -794,8 +794,11 @@ export default function HeroRibbon({
       dpr = Math.min(window.devicePixelRatio || 1, useWebGL && r.width < 768 ? 2 : detail);
       w = r.width;
       h = r.height;
-      canvas.width = Math.max(1, Math.round(w * dpr));
-      canvas.height = Math.max(1, Math.round(h * dpr));
+      const width = Math.max(1, Math.round(w * dpr));
+      const height = Math.max(1, Math.round(h * dpr));
+      if (canvas.width === width && canvas.height === height) return;
+      canvas.width = width;
+      canvas.height = height;
       if (useWebGL && gl) {
         gl.viewport(0, 0, canvas.width, canvas.height);
       }
@@ -1245,6 +1248,11 @@ export default function HeroRibbon({
         pulses.push({ s0: 0.2, age: 0, duration: 1800 });
       }
 
+      // The intro wakes the renderer when the ring starts to appear.
+      if (ringIntro.alpha <= 0.002) {
+        raf = 0;
+        return;
+      }
       draw(progress);
       const poseActive = poseRef ? poseRef.current.active : true;
       const pinned = poseRef && !poseRef.current.isDesktop && poseRef.current.morph === 1;

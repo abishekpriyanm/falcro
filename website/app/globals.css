@@ -136,8 +136,20 @@ html.lenis, html.lenis body { height: auto; }
 .intro-on .intro { display: grid; place-items: center; position: fixed; inset: 0; z-index: 60; background: var(--color-bg); cursor: pointer; }
 .intro-on .intro-light { z-index: 63; background: none; pointer-events: none; }
 .intro-on [data-ring-layer] { z-index: 61; opacity: 0; }
-.intro-on .blur-word, .intro-on .rise-in { animation-play-state: paused; }
+@media (min-width: 640px) {
+  .intro-on .blur-word, .intro-on .rise-in { animation-play-state: paused; }
+}
 .intro-mark { position: relative; height: clamp(170px, 36vmin, 320px); aspect-ratio: 510 / 440; }
+/* Phones already reserve space above the headline for the ring. Play the opening there. */
+@media (max-width: 639px) {
+  .intro-on .intro { top: 72px; bottom: auto; height: 238px; background: none; pointer-events: none; }
+  .intro-mark { height: min(34vw, 136px); }
+  /* Paint the headline as one text block while the logo assembles. */
+  #hero-h .gold-words { text-wrap: balance; }
+  #hero-h > span:not(.gold-words), #hero-h .blur-word { display: inline; animation: none; will-change: auto; }
+  #hero-h > span + span:not(.gold-words)::before { content: "\A"; white-space: pre; }
+  .intro-on [data-ring-layer] { z-index: 1; }
+}
 .intro-mark > * { position: absolute; inset: 0; }
 .intro-on .intro-ring {
   background: url(/intro/ring.webp) center / 100% 100% no-repeat;

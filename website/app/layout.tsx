@@ -13,7 +13,7 @@ import "./globals.css";
 // All three are variable fonts kept in the repo (from Fontsource, latin), so nothing is fetched from Google. SIL OFL 1.1.
 const display = localFont({ src: "./fonts/plus-jakarta-sans.woff2", variable: "--nf-display", weight: "200 800", display: "swap" });
 const text = localFont({ src: "./fonts/inter.woff2", variable: "--nf-text", weight: "100 900", display: "swap" });
-const mono = localFont({ src: "./fonts/jetbrains-mono.woff2", variable: "--nf-mono", weight: "100 800", display: "swap" });
+const mono = localFont({ src: "./fonts/jetbrains-mono.woff2", preload: false, variable: "--nf-mono", weight: "100 800", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

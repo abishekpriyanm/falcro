@@ -659,7 +659,7 @@ function Preview({ project: p, conveyor, phoneWrapRef }: { project: Project; con
             alt={main.alt}
             width={780}
             height={1688}
-            loading={conveyor ? "eager" : "lazy"}
+            loading="lazy" fetchPriority="low" decoding="async"
             className="block size-full rounded-t-[1.25rem] border-x-[4px] border-t-[4px] border-ink bg-ink object-cover object-top shadow-lift transition-transform duration-300 ease-out-quart group-hover:-translate-y-0.5"
           />
         </div>
@@ -673,7 +673,7 @@ function Preview({ project: p, conveyor, phoneWrapRef }: { project: Project; con
         alt={main.alt}
         width={1600}
         height={1000}
-        loading={conveyor ? "eager" : "lazy"}
+        loading="lazy" fetchPriority="low" decoding="async"
         className="absolute inset-0 size-full origin-[38%_20%] object-cover object-top transition-transform duration-300 ease-out-quart group-hover:scale-[1.02]"
       />
       {app ? (
@@ -683,7 +683,7 @@ function Preview({ project: p, conveyor, phoneWrapRef }: { project: Project; con
             alt=""
             width={780}
             height={1688}
-            loading={conveyor ? "eager" : "lazy"}
+            loading="lazy" fetchPriority="low" decoding="async"
             className="block size-full rounded-t-[0.85rem] border-x-[3px] border-t-[3px] border-ink object-cover object-top shadow-lift"
           />
         </div>
